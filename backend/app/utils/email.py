@@ -14,9 +14,14 @@ from app.utils.logger import logger
 
 FROM_EMAIL = "Sync AI <welcome@sync-ai.dev>"
 
-# Load and base64-encode the logo once at import time
+# Load and base64-encode the logo safely once at import time
 _LOGO_PATH = Path(__file__).parent / "icons8-ai.jpg"
-_LOGO_B64 = base64.b64encode(_LOGO_PATH.read_bytes()).decode()
+_LOGO_B64 = ""
+try:
+    if _LOGO_PATH.is_file():
+        _LOGO_B64 = base64.b64encode(_LOGO_PATH.read_bytes()).decode()
+except Exception as e:
+    logger.warning(f"Could not load email logo image: {e}")
 
 
 def send_welcome_email(to_email: str, user_name: str | None = None) -> None:
@@ -38,20 +43,25 @@ def send_welcome_email(to_email: str, user_name: str | None = None) -> None:
     display_name = user_name or "there"
 
     try:
-        params: resend.Emails.SendParams = {
-            "from": FROM_EMAIL,
-            "to": [to_email],
-            "subject": "Welcome to Sync AI! 🚀",
-            "html": _build_welcome_html(display_name),
-            "attachments": [
+        attachments = []
+        if _LOGO_B64:
+            attachments.append(
                 {
                     "filename": "logo.jpg",
                     "content": _LOGO_B64,
                     "content_type": "image/jpeg",
                     "content_id": "sync-ai-logo",
                 }
-            ],
+            )
+
+        params: resend.Emails.SendParams = {
+            "from": FROM_EMAIL,
+            "to": [to_email],
+            "subject": "Welcome to Sync AI! 🚀",
+            "html": _build_welcome_html(display_name),
         }
+        if attachments:
+            params["attachments"] = attachments
 
         email_response = resend.Emails.send(params)
         logger.info(

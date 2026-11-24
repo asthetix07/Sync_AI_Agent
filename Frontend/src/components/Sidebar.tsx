@@ -12,8 +12,6 @@ import {
   Trash2,
 } from "lucide-react";
 import type { ChatSession } from "@/types";
-import SettingsModal from "./SettingsModal";
-
 interface SidebarProps {
   sessions: ChatSession[];
   currentSessionId: string | null;
@@ -23,6 +21,7 @@ interface SidebarProps {
   onSelectSession: (id: string) => void;
   onDeleteSession: (id: string) => void;
   onLogout: () => void;
+  onSettings: () => void;
   isLoggedIn: boolean;
   userProfile?: { name: string | null; email: string; profile_url?: string | null } | null;
   onProfileUpdated?: (newProfileUrl: string) => void;
@@ -37,14 +36,20 @@ export default function Sidebar({
   onSelectSession,
   onDeleteSession,
   onLogout,
+  onSettings,
   isLoggedIn,
   userProfile,
   onProfileUpdated,
 }: SidebarProps) {
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
+
+  // Reset avatar error when profile URL changes
+  useEffect(() => {
+    setAvatarError(false);
+  }, [userProfile?.profile_url]);
 
   // Detect mobile viewport
   useEffect(() => {
@@ -57,20 +62,28 @@ export default function Sidebar({
   return (
     <>
     {/* ── Mobile: Floating hamburger button (only when sidebar is closed) ── */}
-    {isMobile && !isOpen && isLoggedIn && (
-      <button
-        id="sidebar-toggle-mobile"
-        onClick={onToggle}
-        className="fixed top-3 right-3 z-50 p-2.5 rounded-xl cursor-pointer"
-        style={{
-          background: "var(--color-bg-secondary)",
-          border: "1px solid var(--color-border-secondary)",
-          color: "var(--color-text-primary)",
-        }}
-      >
-        <Menu size={20} />
-      </button>
-    )}
+    <AnimatePresence>
+      {isMobile && !isOpen && isLoggedIn && (
+        <motion.button
+          key="mobile-hamburger"
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.8 }}
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+          id="sidebar-toggle-mobile"
+          onClick={onToggle}
+          className="fixed top-3 right-3 z-50 p-2.5 rounded-xl cursor-pointer shadow-lg backdrop-blur-md"
+          style={{
+            background: "var(--color-bg-secondary)",
+            border: "1px solid var(--color-border-secondary)",
+            color: "var(--color-text-primary)",
+          }}
+        >
+          <Menu size={20} />
+        </motion.button>
+      )}
+    </AnimatePresence>
 
     {/* ── Mobile backdrop overlay ────────────────────────────── */}
     <AnimatePresence>
@@ -88,19 +101,26 @@ export default function Sidebar({
     </AnimatePresence>
 
     {/* ── Sidebar panel ─────────────────────────────────────── */}
-    {(!isMobile || isOpen) && (
-    <motion.aside
-      initial={false}
-      animate={{ width: isOpen ? 272 : (isMobile ? 0 : 68) }}
-      transition={{ duration: 0.25, ease: "easeInOut" }}
-      className={`flex flex-col h-dvh overflow-hidden shrink-0 ${
-        isMobile ? "fixed top-0 right-0 z-50" : "relative"
-      }`}
-      style={{
-        background: "var(--color-bg-secondary)",
-        borderLeft: isMobile ? "none" : "1px solid var(--color-border-primary)",
-      }}
-    >
+    <AnimatePresence>
+      {(!isMobile || isOpen) && (
+        <motion.aside
+          key="sidebar-panel"
+          initial={isMobile ? { x: "100%" } : false}
+          animate={isMobile ? { x: 0 } : { width: isOpen ? 272 : 68 }}
+          exit={isMobile ? { x: "100%" } : undefined}
+          transition={
+            isMobile
+              ? { type: "spring", damping: 28, stiffness: 280 }
+              : { duration: 0.25, ease: [0.16, 1, 0.3, 1] }
+          }
+          className={`flex flex-col h-dvh overflow-hidden shrink-0 ${
+            isMobile ? "fixed top-0 right-0 z-50 w-72 max-w-[85vw] shadow-2xl" : "relative"
+          }`}
+          style={{
+            background: "var(--color-bg-secondary)",
+            borderLeft: isMobile ? "none" : "1px solid var(--color-border-primary)",
+          }}
+        >
       {/* ── Header ──────────────────────────────────────────── */}
       <div className="flex items-center gap-3 p-4 h-16">
         <button
@@ -129,8 +149,10 @@ export default function Sidebar({
       {/* ── New Chat Button ─────────────────────────────────── */}
       {isOpen && (
         <div className="px-3 mb-4">
-          <button
+          <motion.button
             id="new-chat-btn"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
             onClick={() => { onNewChat(); if (isMobile) onToggle(); }}
             className="flex items-center gap-3 w-full p-3 rounded-xl transition-all group cursor-pointer"
             style={{
@@ -149,7 +171,7 @@ export default function Sidebar({
             >
               New Chat
             </span>
-          </button>
+          </motion.button>
         </div>
       )}
 
@@ -167,7 +189,9 @@ export default function Sidebar({
             )}
             {sessions.map((session) => (
               <div key={session.id} className="group relative">
-                <button
+                <motion.button
+                  whileHover={{ x: 2 }}
+                  whileTap={{ scale: 0.98 }}
                   onClick={() => { onSelectSession(session.id); if (isMobile) onToggle(); }}
                   className="flex items-center gap-3 w-full p-3 pr-10 rounded-xl transition-all text-left cursor-pointer"
                   style={
@@ -187,10 +211,12 @@ export default function Sidebar({
                   <span className="text-sm truncate font-medium flex-1">
                     {session.title || "Untitled Chat"}
                   </span>
-                </button>
+                </motion.button>
 
                 {/* Delete button — always visible on mobile (no hover), hover on desktop */}
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.15 }}
+                  whileTap={{ scale: 0.9 }}
                   onClick={(e) => {
                     e.stopPropagation();
                     setDeleteConfirmId(session.id);
@@ -201,7 +227,7 @@ export default function Sidebar({
                   style={{ color: "var(--color-text-ghost)" }}
                 >
                   <Trash2 size={14} />
-                </button>
+                </motion.button>
               </div>
             ))}
           </>
@@ -217,8 +243,10 @@ export default function Sidebar({
         }}
       >
         {/* Settings button */}
-        <button
-          onClick={() => setIsSettingsOpen(true)}
+        <motion.button
+          whileHover={{ x: 2 }}
+          whileTap={{ scale: 0.98 }}
+          onClick={onSettings}
           className={`flex items-center gap-3 w-full p-2.5 rounded-xl transition-all cursor-pointer hover:bg-white/5 ${
             !isOpen ? "justify-center p-2" : ""
           }`}
@@ -232,10 +260,12 @@ export default function Sidebar({
             style={{ filter: "var(--color-settings-icon-filter)" }}
           />
           {isOpen && <span className="text-sm font-medium">Settings</span>}
-        </button>
+        </motion.button>
 
         {/* Logout button */}
-        <button
+        <motion.button
+          whileHover={{ x: 2 }}
+          whileTap={{ scale: 0.98 }}
           onClick={() => setShowLogoutConfirm(true)}
           className={`flex items-center gap-3 w-full p-2.5 rounded-xl transition-all cursor-pointer hover:bg-red-500/10 ${
             !isOpen ? "justify-center p-2" : ""
@@ -245,7 +275,7 @@ export default function Sidebar({
         >
           <LogOut size={18} />
           {isOpen && <span className="text-sm font-medium">Logout</span>}
-        </button>
+        </motion.button>
 
         <div
           className={`flex items-center gap-3 w-full p-2 mt-2 rounded-xl ${
@@ -256,12 +286,18 @@ export default function Sidebar({
             background: "var(--color-surface-glass)",
           }}
         >
-          {isLoggedIn && userProfile?.profile_url ? (
+          {isLoggedIn && userProfile?.profile_url && !avatarError ? (
             <div
               className="w-8 h-8 rounded-full flex items-center justify-center overflow-hidden shrink-0"
               style={{ border: "1px solid var(--color-border-secondary)" }}
             >
-              <img src={userProfile.profile_url} alt="User" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+              <img
+                src={userProfile.profile_url}
+                alt="User"
+                className="w-full h-full object-cover"
+                referrerPolicy="no-referrer"
+                onError={() => setAvatarError(true)}
+              />
             </div>
           ) : (
             <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center overflow-hidden shrink-0">
@@ -311,6 +347,7 @@ export default function Sidebar({
       </div>
     </motion.aside>
     )}
+    </AnimatePresence>
 
     {/* ── Logout Confirmation Dialog ─────────────────────── */}
     <AnimatePresence>
@@ -436,13 +473,6 @@ export default function Sidebar({
         </motion.div>
       )}
     </AnimatePresence>
-      {/* ── Settings Modal ──────────────────────────────────── */}
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        userProfile={userProfile}
-        onProfileUpdated={onProfileUpdated}
-      />
     </>
   );
 }

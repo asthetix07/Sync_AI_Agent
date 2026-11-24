@@ -1,9 +1,15 @@
 """
 FastAPI Application Entry Point.
 Registers all routers, middleware, and startup/shutdown events.
+
+Refactor v2 additions:
+  - X-Request-ID middleware for distributed tracing
+  - Enhanced /health with dependency checks (DB, vector store, LLM keys)
+  - Request ID logged with every request
 """
 
-import logging
+import uuid
+from time import time
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,7 +18,7 @@ from contextlib import asynccontextmanager
 
 from app.api import chat, upload, session
 from app.config import settings
-from app.db.postgres import create_tables
+from app.db.postgres import create_tables, engine
 from app.utils.exceptions import global_exception_handler
 from app.utils.logger import logger
 from auth import oauth
@@ -23,26 +29,20 @@ from slowapi.errors import RateLimitExceeded
 from app.core.rate_limit import limiter
 
 
-# ── Lifespan handler (modern replacement for on_event) ────
+# ── Lifespan handler ──────────────────────────────────────
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup and shutdown logic."""
     # ── STARTUP ───────────────────────────────────────────
-    logger.info("🚀 Starting Chatbot API...")
+    logger.info("Starting Sync AI API...")
     create_tables()
-    logger.info("✅ Database tables verified/created")
-    logger.info("✅ Chatbot API is ready")
+    logger.info("Database tables verified/created")
+    logger.info("Sync AI API is ready")
     yield
     # ── SHUTDOWN ──────────────────────────────────────────
-    logger.info("🛑 Shutting down Chatbot API...")
+    logger.info("Shutting down Sync AI API...")
     try:
-        from app.core.memory import pool as chat_pool
-        chat_pool.close()
-        logger.info("✅ Chat history connection pool closed")
-    except Exception as e:
-        logger.warning(f"Error closing chat history connection pool: {e}")
-    try:
-        from app.db.postgres import engine
         engine.dispose()
         logger.info("✅ SQLAlchemy database engine disposed")
     except Exception as e:
@@ -51,20 +51,40 @@ async def lifespan(app: FastAPI):
 
 # ── App instance ──────────────────────────────────────────
 app = FastAPI(
-    title="Chatbot API",
+    title="Sync AI API",
     description=(
         "Conversational AI chatbot with persistent memory, PDF ingestion, "
-        "RAG, web search, and tool calling."
+        "RAG (hybrid search), web search, and OpenRouter chat completions."
     ),
-    version="1.0.0",
+    version="2.0.0",
     lifespan=lifespan,
-    docs_url="/docs" if settings.cookie_secure is False else None,  # disable Swagger in prod
-    redoc_url="/redoc" if settings.cookie_secure is False else None,
+    docs_url="/docs" if not settings.cookie_secure else None,
+    redoc_url="/redoc" if not settings.cookie_secure else None,
 )
 
 # ── Attach limiter to app state ──────────────────────────
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+
+# ── Request ID Middleware ─────────────────────────────────
+@app.middleware("http")
+async def request_id_middleware(request: Request, call_next):
+    """Add a unique X-Request-ID to every request and log it."""
+    request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+    request.state.request_id = request_id
+
+    start = time()
+    response = await call_next(request)
+    duration_ms = int((time() - start) * 1000)
+
+    response.headers["x-request-id"] = request_id
+
+    logger.info(
+        f"req_id={request_id} {request.method} {request.url.path} "
+        f"{response.status_code} {duration_ms}ms"
+    )
+    return response
 
 
 # ── Security Headers Middleware ──────────────────────────
@@ -80,7 +100,6 @@ class SecurityHeadersMiddleware:
 
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
-                # Filter out "server" header if present to avoid leaking server identity
                 headers = [
                     (k, v) for k, v in message.get("headers", [])
                     if k.lower() != b"server"
@@ -101,13 +120,12 @@ class SecurityHeadersMiddleware:
 app.add_middleware(SecurityHeadersMiddleware)
 
 # ── CORS Middleware ───────────────────────────────────────
-# LOCKED to explicit origins — never use ["*"] with allow_credentials=True
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.backend_cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
 )
 
 
@@ -126,6 +144,16 @@ async def limit_request_size(request: Request, call_next):
 
 
 # ── Global exception handler ─────────────────────────────
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """Log validation errors clearly to identify exactly which field failed."""
+    body = await request.body()
+    logger.error(f"Validation error on {request.method} {request.url.path}: {exc} | body={body.decode('utf-8', errors='replace')}")
+    return await request_validation_exception_handler(request, exc)
+
 app.add_exception_handler(Exception, global_exception_handler)
 
 # ── Register routers ─────────────────────────────────────
@@ -135,8 +163,46 @@ app.include_router(session.router)
 app.include_router(oauth.router)
 
 
-# ── Health check ──────────────────────────────────────────
+# ── Health check with dependency status ──────────────────
 @app.get("/health", tags=["Health"])
 async def health_check():
-    """Health check endpoint."""
-    return {"status": "healthy", "service": "chatbot-api"}
+    """Health check endpoint with dependency status."""
+    dependencies = {}
+
+    # Check database connectivity
+    try:
+        from app.db.postgres import SessionLocal
+        from sqlalchemy import text
+        db = SessionLocal()
+        db.execute(text("SELECT 1"))
+        db.close()
+        dependencies["database"] = "healthy"
+    except Exception as e:
+        dependencies["database"] = f"unhealthy: {str(e)[:100]}"
+
+    # Check vector store (pgvector) connectivity
+    try:
+        from app.db.vector_store_factory import vector_store
+        # Just verify the store was initialized
+        dependencies["vector_store"] = f"healthy (dimension={vector_store.dimension})"
+    except Exception as e:
+        dependencies["vector_store"] = f"unhealthy: {str(e)[:100]}"
+
+    # Check LLM key availability
+    dependencies["llm_provider"] = settings.llm_provider
+    dependencies["gemini_keys_configured"] = bool(settings.get_gemini_keys())
+    dependencies["openrouter_keys_configured"] = bool(settings.get_openrouter_keys())
+    dependencies["serper_keys_configured"] = bool(settings.get_serper_keys())
+
+    all_healthy = all(
+        v == "healthy" or v.startswith("healthy")
+        for k, v in dependencies.items()
+        if k in ("database", "vector_store")
+    )
+
+    return {
+        "status": "healthy" if all_healthy else "degraded",
+        "service": "sync-ai-api",
+        "version": "2.0.0",
+        "dependencies": dependencies,
+    }

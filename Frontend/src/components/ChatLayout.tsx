@@ -8,11 +8,16 @@ import { sendMessage, uploadPdf, listSessions, getSessionHistory, deleteSession,
 import Sidebar from "@/components/Sidebar";
 import HomeView from "@/components/HomeView";
 import ChatView from "@/components/ChatView";
+import SettingsModal from "@/components/SettingsModal";
 import SignupDialog from "@/components/SignupDialog";
 
 const AUTH_STORAGE_KEY = "sync_ai_google_auth_user";
 
-export default function ChatLayout() {
+export default function ChatLayout({
+  children,
+}: {
+  children?: React.ReactNode;
+} = {}) {
   const router = useRouter();
   const params = useParams();
   const sessionIdFromUrl = params?.sessionId as string | undefined;
@@ -25,6 +30,11 @@ export default function ChatLayout() {
   const [userProfile, setUserProfile] = useState<{name: string | null, email: string, profile_url?: string | null} | null>(null);
   const [showLoginDialog, setShowLoginDialog] = useState(false);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // AI provider / model selection (persisted to localStorage)
+  const [aiProvider, setAiProvider] = useState<"openrouter" | null>(null);
+  const [aiModel, setAiModel] = useState<string | null>(null);
 
   // Ref to track the current AbortController for in-flight chat requests
   const chatAbortRef = useRef<AbortController | null>(null);
@@ -68,6 +78,8 @@ export default function ChatLayout() {
         // Verify the httpOnly cookie by hitting /auth/me
         // (includes automatic silent refresh on 401)
         const me = await getMe(controller.signal);
+        if (controller.signal.aborted) return;
+
         if (me) {
           setIsLoggedIn(true);
           setUserProfile({ name: me.name, email: me.email, profile_url: me.profile_url });
@@ -90,8 +102,8 @@ export default function ChatLayout() {
           setShowLoginDialog(true);
         }
       } catch (err: unknown) {
-        // Only show login dialog for genuine auth failures, not network errors
-        if (err instanceof Error && err.name === "AbortError") return;
+        // Only show login dialog for genuine auth failures, not network errors or aborts
+        if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) return;
 
         // Check if we have a cached profile — if so, don't show the modal
         // (it's likely a transient network issue, not an auth failure)
@@ -103,10 +115,33 @@ export default function ChatLayout() {
         // If cached profile exists, stay "logged in" optimistically
         // The next API call will trigger a proper 401 flow
       } finally {
-        setIsCheckingAuth(false);
+        if (!controller.signal.aborted) {
+          setIsCheckingAuth(false);
+        }
       }
     }
     checkAuth();
+
+    // Load persisted AI provider/model preference
+    try {
+      const saved = window.localStorage.getItem("sync_ai_ai_settings");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.provider === "openrouter") {
+          setAiProvider("openrouter");
+          if (parsed.model) setAiModel(parsed.model);
+        } else {
+          // Clean up legacy provider (e.g. "groq") from localStorage
+          window.localStorage.removeItem("sync_ai_ai_settings");
+          setAiProvider("openrouter");
+          setAiModel(null);
+        }
+      } else {
+        setAiProvider("openrouter");
+      }
+    } catch {
+      setAiProvider("openrouter");
+    }
 
     return () => controller.abort();
   }, []);
@@ -221,6 +256,19 @@ export default function ChatLayout() {
     router.push("/");
   }, [router]);
 
+  /* ── Save AI provider/model preference ──────────────────── */
+  const handleAiSettingsChange = useCallback(
+    (provider: "openrouter", model?: string) => {
+      setAiProvider(provider);
+      if (model) setAiModel(model);
+      window.localStorage.setItem(
+        "sync_ai_ai_settings",
+        JSON.stringify({ provider, model })
+      );
+    },
+    []
+  );
+
   /* ── Send a chat message ────────────────────────────────── */
   const handleSendMessage = useCallback(
     async (content: string) => {
@@ -299,7 +347,9 @@ export default function ChatLayout() {
               })
             );
           },
-          controller.signal
+          controller.signal,
+          aiProvider ?? undefined,
+          aiModel ?? undefined
         );
       } catch (err: unknown) {
         if (err instanceof Error && err.name === "AbortError") return;
@@ -447,6 +497,7 @@ export default function ChatLayout() {
             onRegenerate={handleRegenerate}
             onUploadPdf={handleUploadPdf}
             isLoggedIn={isLoggedIn}
+            userProfile={userProfile}
           />
         )}
         {!isLoggedIn && !showLoginDialog && (
@@ -473,6 +524,7 @@ export default function ChatLayout() {
         onSelectSession={handleSelectSession}
         onDeleteSession={handleDeleteSession}
         onLogout={handleLogout}
+        onSettings={() => setSettingsOpen(true)}
         isLoggedIn={isLoggedIn}
         userProfile={userProfile}
         onProfileUpdated={(newProfileUrl) => {
@@ -486,7 +538,7 @@ export default function ChatLayout() {
         }}
       />
 
-      <SignupDialog 
+      <SignupDialog
         isOpen={showLoginDialog}
         onClose={() => setShowLoginDialog(false)}
         onSuccess={() => {
@@ -512,6 +564,25 @@ export default function ChatLayout() {
           });
         }}
       />
+
+      <SettingsModal
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        userProfile={userProfile}
+        onProfileUpdated={(newProfileUrl) => {
+          setUserProfile((prev) => {
+            const updated = prev ? { ...prev, profile_url: newProfileUrl } : null;
+            if (updated) {
+              window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(updated));
+            }
+            return updated;
+          });
+        }}
+        onAiSettingsChange={handleAiSettingsChange}
+        currentProvider={aiProvider}
+        currentModel={aiModel}
+      />
+      {children}
     </div>
   );
 }

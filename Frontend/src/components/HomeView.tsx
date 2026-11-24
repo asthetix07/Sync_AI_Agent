@@ -126,10 +126,12 @@ export default function HomeView({ onSend, onUploadPdf, isLoggedIn }: HomeViewPr
               key={index}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.35 + index * 0.08 }}
+              transition={{ delay: 0.35 + index * 0.08, duration: 0.3 }}
+              whileHover={{ y: -2, scale: 1.02 }}
+              whileTap={{ scale: 0.97 }}
               disabled={!isLoggedIn}
               onClick={() => onSend(item.prompt)}
-              className="flex items-center gap-2 px-4 py-2 rounded-full transition-all group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 px-3.5 py-2 md:px-4 md:py-2 rounded-full transition-all duration-200 group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-sm"
               style={{
                 background: "var(--color-surface-chip)",
                 border: "1px solid var(--color-chip-border)",
@@ -146,10 +148,10 @@ export default function HomeView({ onSend, onUploadPdf, isLoggedIn }: HomeViewPr
               <item.icon
                 size={15}
                 style={{ color: "var(--color-text-faint)" }}
-                className="group-hover:text-indigo-400 transition-colors"
+                className="group-hover:text-indigo-400 group-hover:scale-110 transition-all duration-200"
               />
               <span
-                className="text-sm font-medium transition-colors"
+                className="text-xs md:text-sm font-medium transition-colors duration-200"
                 style={{ color: "var(--color-text-tertiary)" }}
               >
                 {item.label}

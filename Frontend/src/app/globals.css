@@ -231,6 +231,21 @@ textarea::placeholder {
 }
 
 /* ── Glow effect for the landing page ────────────────────── */
+@keyframes float-glow {
+  0% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate(-50%, -48%) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -52%) scale(0.96);
+    opacity: 0.9;
+  }
+}
+
 .glow-orb {
   position: absolute;
   width: 900px;
@@ -242,6 +257,8 @@ textarea::placeholder {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
+  animation: float-glow 12s ease-in-out infinite alternate;
+  will-change: transform, opacity;
 }
 
 /* ── Skeleton pulse animation ────────────────────────────── */
@@ -290,6 +307,19 @@ textarea::placeholder {
 .drop-zone-active {
   border-color: var(--color-accent-drop-border) !important;
   background: var(--color-accent-drop) !important;
+}
+
+/* ── KaTeX Math Typography ───────────────────────────────── */
+.katex-display {
+  margin: 0.75rem 0 !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+
+.katex {
+  font-size: 1.05em;
+  color: var(--color-text-primary);
 }
 
 /* ── Smooth theme transitions ────────────────────────────── */

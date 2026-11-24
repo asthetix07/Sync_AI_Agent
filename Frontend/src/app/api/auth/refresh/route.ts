@@ -22,13 +22,19 @@ export async function POST(req: NextRequest) {
 
   try {
     const cookieHeader = req.headers.get("cookie") || "";
+    const clientIp = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "";
+
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      Cookie: cookieHeader,
+    };
+    if (clientIp) {
+      headers["x-forwarded-for"] = clientIp;
+    }
 
     const response = await fetch(`${backendUrl}/auth/refresh`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Cookie: cookieHeader,
-      },
+      headers,
     });
 
     if (!response.ok) {

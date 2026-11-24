@@ -130,13 +130,14 @@ async def google_auth(request: Request, body: GoogleAuthRequest, response: Respo
         profile_url=idinfo.get("picture"),
     )
 
-    # ── Send welcome email on each signup / sign-in ───────
-    send_welcome_email(to_email=email, user_name=idinfo.get("name"))
+    # ── Send welcome email only on first signup ───────────
+    if user.get("is_new_user"):
+        send_welcome_email(to_email=email, user_name=idinfo.get("name"))
 
     # ── Create JWT tokens and set httpOnly cookies ───────
     access_token = create_access_token(
         subject=openid,
-        extra_claims={"email": email, "name": idinfo.get("name"), "profile_url": idinfo.get("picture")},
+        extra_claims={"email": email, "name": idinfo.get("name"), "profile_url": user.get("profile_url") or idinfo.get("picture")},
     )
     refresh_token = create_refresh_token(subject=openid)
 
@@ -150,7 +151,7 @@ async def google_auth(request: Request, body: GoogleAuthRequest, response: Respo
 
 
 @router.post("/refresh")
-@limiter.limit("30/minute")
+@limiter.limit("60/minute")
 async def refresh_access_token(request: Request, response: Response):
     """Use the refresh token cookie to issue a fresh access token.
 
@@ -210,7 +211,7 @@ async def logout(request: Request, response: Response):
 
 
 @router.get("/me")
-@limiter.limit("30/minute")
+@limiter.limit("120/minute")
 async def get_me(request: Request, user: dict = Depends(get_current_user)):
     """Return the current authenticated user's info from the JWT and database."""
     openid = user.get("sub")

@@ -15,6 +15,8 @@ import {
   Sliders,
   User as UserIcon,
   Palette,
+  CheckCircle,
+  AlertTriangle,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 import { uploadProfilePicture } from "@/lib/api";
@@ -28,15 +30,39 @@ interface SettingsModalProps {
     profile_url?: string | null;
   } | null;
   onProfileUpdated?: (newProfileUrl: string) => void;
+  // AI settings
+  onAiSettingsChange?: (provider: "openrouter", model?: string) => void;
+  currentProvider?: "openrouter" | null;
+  currentModel?: string | null;
 }
 
 type TabType = "profile" | "general" | "model";
+
+const AI_MODELS = [
+  {
+    id: "openrouter-gemma",
+    provider: "openrouter" as const,
+    model: "nvidia/nemotron-3.5-super-vl:free",
+    name: "OpenRouter Gemma 4 26B",
+    description: "Chat completions via OpenRouter (sole provider)",
+    default: true,
+  },
+];
+
+const EFFORT_LEVELS = [
+  { id: "low" as const, label: "Low Effort", temperature: 0.3, description: "Fast, concise responses" },
+  { id: "medium" as const, label: "Medium Effort", temperature: 0.7, description: "Balanced quality and speed" },
+  { id: "high" as const, label: "High Effort", temperature: 1.0, description: "More creative, detailed responses" },
+];
 
 export default function SettingsModal({
   isOpen,
   onClose,
   userProfile,
   onProfileUpdated,
+  onAiSettingsChange,
+  currentProvider,
+  currentModel,
 }: SettingsModalProps) {
   const { theme, setTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<TabType>("profile");
@@ -47,10 +73,13 @@ export default function SettingsModal({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // AI Unfunctional settings state (placeholders)
-  const [selectedModel, setSelectedModel] = useState("sync-ai-flash");
+  // AI settings state
+  const [selectedModel, setSelectedModel] = useState(
+    () => currentModel ?? AI_MODELS.find((m) => m.default)?.id ?? "openrouter-gemma"
+  );
   const [effortLevel, setEffortLevel] = useState<"low" | "medium" | "high">("medium");
 
   // Handle close with state reset
@@ -81,6 +110,13 @@ export default function SettingsModal({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, handleClose]);
+
+  // Sync selected model with currentProvider/currentModel props
+  useEffect(() => {
+    if (currentModel && !selectedModel) {
+      setSelectedModel(currentModel);
+    }
+  }, [currentModel, selectedModel]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setUploadError(null);
@@ -126,6 +162,39 @@ export default function SettingsModal({
   };
 
   const currentAvatarUrl = previewUrl || userProfile?.profile_url;
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [currentAvatarUrl]);
+
+  // Get the currently selected model config
+  const selectedModelConfig = AI_MODELS.find((m) => m.id === selectedModel);
+  const selectedProvider = selectedModelConfig?.provider ?? "openrouter";
+  const selectedModelName = selectedModelConfig?.model ?? "";
+
+  const handleSelectModel = (modelId: string) => {
+    setSelectedModel(modelId);
+    const config = AI_MODELS.find((m) => m.id === modelId);
+    if (config && onAiSettingsChange) {
+      onAiSettingsChange(config.provider, config.model);
+    }
+  };
+
+  const handleEffortChange = (level: "low" | "medium" | "high") => {
+    setEffortLevel(level);
+    // Effort maps to temperature; stored in localSettings for future use
+    const levelConfig = EFFORT_LEVELS.find((l) => l.id === level);
+    if (levelConfig) {
+      try {
+        window.localStorage.setItem(
+          "sync_ai_effort",
+          JSON.stringify({ level: levelConfig.id, temperature: levelConfig.temperature })
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  };
 
   return (
     <AnimatePresence>
@@ -298,12 +367,13 @@ export default function SettingsModal({
                             background: "var(--color-active-bg)",
                           }}
                         >
-                          {currentAvatarUrl ? (
+                          {currentAvatarUrl && !avatarError ? (
                             <img
                               src={currentAvatarUrl}
                               alt="Avatar Preview"
                               className="w-full h-full object-cover"
                               referrerPolicy="no-referrer"
+                              onError={() => setAvatarError(true)}
                             />
                           ) : (
                             <div className="w-full h-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center">
@@ -488,7 +558,7 @@ export default function SettingsModal({
                   </div>
                 )}
 
-                {/* ── TAB 3: AI MODEL & EFFORT LEVEL (UNFUNCTIONAL) */}
+                {/* ── TAB 3: AI MODEL & EFFORT LEVEL (FUNCTIONAL) */}
                 {activeTab === "model" && (
                   <div className="space-y-6">
                     <div>
@@ -498,131 +568,155 @@ export default function SettingsModal({
                       >
                         AI Model & Effort
                       </h3>
+                      <p
+                        className="text-xs"
+                        style={{ color: "var(--color-text-faint)" }}
+                      >
+                        Changes apply to new conversations immediately.
+                      </p>
                     </div>
 
-                    {/* Change Model Option (Unfunctional) */}
+                    {/* Model Selection */}
                     <div className="space-y-3">
                       <label
                         className="text-xs font-medium flex items-center gap-2"
                         style={{ color: "var(--color-text-secondary)" }}
                       >
                         <Cpu size={14} />
-                        <span>Change Model for AI Response</span>
+                        <span>Model Provider</span>
                       </label>
 
                       <div className="space-y-2">
-                        {[
-                          {
-                            id: "sync-ai-flash",
-                            name: "Sync AI Flash",
-                            active: true,
-                          },
-                          {
-                            id: "sync-ai-pro",
-                            name: "Sync AI Pro",
-                            active: false,
-                          },
-                          {
-                            id: "claude-3-5",
-                            name: "Claude 3.5 Sonnet",
-                            active: false,
-                          },
-                          {
-                            id: "gpt-4o",
-                            name: "GPT-4o Omnimodel",
-                            active: false,
-                          },
-                        ].map((model) => (
-                          <div
-                            key={model.id}
-                            onClick={() => setSelectedModel(model.id)}
-                            className="p-3 rounded-xl flex items-center justify-between transition-all cursor-pointer group"
-                            style={{
-                              background:
-                                selectedModel === model.id
-                                  ? "var(--color-active-bg)"
-                                  : "var(--color-bg-tertiary)",
-                              border:
-                                selectedModel === model.id
-                                  ? "1px solid var(--color-accent)"
-                                  : "1px solid var(--color-border-primary)",
-                            }}
-                          >
-                            <div className="flex items-center gap-3">
-                              <div
-                                className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
-                                  selectedModel === model.id
-                                    ? "border-indigo-500 bg-indigo-500/20"
-                                    : "border-white/20"
-                                }`}
-                              >
-                                {selectedModel === model.id && (
-                                  <div className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                        {AI_MODELS.map((model) => {
+                          const isSelected = selectedModel === model.id;
+                          return (
+                            <div
+                              key={model.id}
+                              onClick={() => handleSelectModel(model.id)}
+                              className="p-3 rounded-xl flex items-center justify-between transition-all cursor-pointer group"
+                              style={{
+                                background:
+                                  isSelected
+                                    ? "var(--color-active-bg)"
+                                    : "var(--color-bg-tertiary)",
+                                border:
+                                  isSelected
+                                    ? "1px solid var(--color-accent)"
+                                    : "1px solid var(--color-border-primary)",
+                              }}
+                            >
+                              <div className="flex items-center gap-3">
+                                <div
+                                  className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
+                                    isSelected
+                                      ? "border-indigo-500 bg-indigo-500/20"
+                                      : "border-white/20"
+                                  }`}
+                                >
+                                  {isSelected && (
+                                    <div className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                                  )}
+                                </div>
+                                <div className="flex-1">
+                                  <span
+                                    className="text-xs font-medium"
+                                    style={{ color: "var(--color-text-primary)" }}
+                                  >
+                                    {model.name}
+                                  </span>
+                                  <p
+                                    className="text-[10px]"
+                                    style={{ color: "var(--color-text-faint)" }}
+                                  >
+                                    {model.description}
+                                  </p>
+                                </div>
+                                {model.default && (
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                    Default
+                                  </span>
+                                )}
+                                {isSelected && (
+                                  <CheckCircle size={14} style={{ color: "var(--color-accent)" }} />
                                 )}
                               </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Effort Level (Temperature) */}
+                    <div className="space-y-3 pt-4 border-t pt-4">
+                      <div
+                        className="flex items-center justify-between"
+                        style={{ borderColor: "var(--color-border-primary)" }}
+                      >
+                        <label
+                          className="text-xs font-medium flex items-center gap-2"
+                          style={{ color: "var(--color-text-secondary)" }}
+                        >
+                          <Sliders size={14} />
+                          <span>Effort Level (Temperature)</span>
+                        </label>
+                        <span
+                          className="text-xs font-medium"
+                          style={{ color: "var(--color-text-primary)" }}
+                        >
+                          {EFFORT_LEVELS.find((l) => l.id === effortLevel)?.label}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        {EFFORT_LEVELS.map((level) => {
+                          const isSelected = effortLevel === level.id;
+                          return (
+                            <button
+                              key={level.id}
+                              type="button"
+                              onClick={() => handleEffortChange(level.id)}
+                              className="p-3 rounded-xl flex flex-col items-center justify-center text-center transition-all cursor-pointer"
+                              style={{
+                                background:
+                                  isSelected
+                                    ? "var(--color-active-bg)"
+                                    : "var(--color-bg-tertiary)",
+                                border:
+                                  isSelected
+                                    ? "1px solid var(--color-accent)"
+                                    : "1px solid var(--color-border-primary)",
+                              }}
+                            >
                               <span
                                 className="text-xs font-medium"
                                 style={{ color: "var(--color-text-primary)" }}
                               >
-                                {model.name}
+                                {level.label}
                               </span>
-                            </div>
-                            {model.active ? (
-                              <span className="px-1.5 py-0.5 rounded text-[9px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                Default
+                              <span
+                                className="text-[10px]"
+                                style={{ color: "var(--color-text-faint)" }}
+                              >
+                                temp {level.temperature}
                               </span>
-                            ) : (
-                              <span className="px-1.5 py-0.5 rounded text-[9px] bg-white/5 text-white/40 border border-white/10">
-                                Soon
-                              </span>
-                            )}
-                          </div>
-                        ))}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
-                    {/* Effort Level of AI Model Option (Unfunctional) */}
-                    <div className="space-y-3 pt-2">
-                      <label
-                        className="text-xs font-medium flex items-center gap-2"
-                        style={{ color: "var(--color-text-secondary)" }}
-                      >
-                        <Sliders size={14} />
-                        <span>Effort Level of the AI Model</span>
-                      </label>
-
-                      <div className="grid grid-cols-3 gap-2">
-                        {[
-                          { id: "low" as const, label: "Low Effort" },
-                          { id: "medium" as const, label: "Medium Effort" },
-                          { id: "high" as const, label: "High Effort" },
-                        ].map((level) => (
-                          <button
-                            key={level.id}
-                            type="button"
-                            onClick={() => setEffortLevel(level.id)}
-                            className="p-3 rounded-xl flex items-center justify-center text-center transition-all cursor-pointer"
-                            style={{
-                              background:
-                                effortLevel === level.id
-                                  ? "var(--color-active-bg)"
-                                  : "var(--color-bg-tertiary)",
-                              border:
-                                effortLevel === level.id
-                                  ? "1px solid var(--color-accent)"
-                                  : "1px solid var(--color-border-primary)",
-                            }}
-                          >
-                            <span
-                              className="text-xs font-medium"
-                              style={{ color: "var(--color-text-primary)" }}
-                            >
-                              {level.label}
-                            </span>
-                          </button>
-                        ))}
+                    {/* Confirmation indicator */}
+                    {selectedProvider && (
+                      <div className="p-3 rounded-xl flex items-center gap-2.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
+                        <CheckCircle size={14} className="shrink-0" />
+                        <span>
+                          AI settings saved:{" "}
+                          <span className="font-semibold">
+                            OpenRouter — {selectedModelName}
+                          </span>
+                        </span>
                       </div>
-                    </div>
+                    )}
                   </div>
                 )}
               </div>

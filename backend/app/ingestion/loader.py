@@ -2,12 +2,12 @@
 PDF Loader — reads PDF bytes into LangChain Documents.
 """
 
+import os
+import tempfile
+from typing import List
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_core.documents import Document
-from typing import List
 from app.utils.logger import logger
-import tempfile
-import os
 
 
 def load_pdf(file_bytes: bytes) -> List[Document]:
@@ -25,4 +25,8 @@ def load_pdf(file_bytes: bytes) -> List[Document]:
         logger.info(f"Loaded PDF: {len(documents)} pages")
         return documents
     finally:
-        os.unlink(temp_path)  # always clean up the temp file
+        if os.path.exists(temp_path):
+            try:
+                os.unlink(temp_path)  # always clean up the temp file
+            except Exception as e:
+                logger.warning(f"Failed to remove temp file {temp_path}: {e}")

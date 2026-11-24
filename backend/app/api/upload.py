@@ -52,6 +52,10 @@ async def upload_pdf(
     chunks = await asyncio.to_thread(chunk_documents, documents)
     count = await asyncio.to_thread(embed_and_store, chunks, session_id)
 
+    # Record document in documents table
+    from app.db.postgres import record_document
+    record_document(session_id=session_id, filename=file.filename, chunk_count=count)
+
     logger.info(f"PDF processed: {file.filename} → {count} chunks stored")
 
     return UploadResponse(

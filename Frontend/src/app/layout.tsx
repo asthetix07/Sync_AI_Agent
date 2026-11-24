@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Doto } from "next/font/google";
 import GoogleAuthProvider from "@/components/GoogleAuthProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import "katex/dist/katex.min.css";
 import "./globals.css";
 
 const inter = Inter({

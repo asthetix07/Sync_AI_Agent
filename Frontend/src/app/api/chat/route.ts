@@ -31,9 +31,10 @@ export async function POST(req: NextRequest) {
     });
 
     if (!response.ok) {
-      console.error("[Server] Chat backend error:", response.status);
+      const errorText = await response.text();
+      console.error("[Server] Chat backend error:", response.status, errorText, "Sent body:", JSON.stringify(body));
       return NextResponse.json(
-        { error: "Request failed" },
+        { error: "Request failed", details: errorText },
         { status: response.status }
       );
     }

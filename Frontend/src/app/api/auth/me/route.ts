@@ -19,17 +19,24 @@ export async function GET(req: NextRequest) {
 
   try {
     const cookieHeader = req.headers.get("cookie") || "";
+    const clientIp = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "";
+
+    const headers: Record<string, string> = {
+      Cookie: cookieHeader,
+    };
+    if (clientIp) {
+      headers["x-forwarded-for"] = clientIp;
+    }
 
     const response = await fetch(`${backendUrl}/auth/me`, {
       method: "GET",
-      headers: {
-        Cookie: cookieHeader,
-      },
+      headers,
     });
 
     if (!response.ok) {
+      const errorText = await response.text();
       return NextResponse.json(
-        { error: "Not authenticated" },
+        { error: response.status === 429 ? "Rate limit exceeded" : "Not authenticated", details: errorText },
         { status: response.status }
       );
     }

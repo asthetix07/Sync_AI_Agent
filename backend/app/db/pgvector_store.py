@@ -1,39 +1,26 @@
 """
 pgvector implementation of the VectorStore interface.
-Uses the Gemini batchEmbedContents REST API for ALL embedding calls
-(both document ingestion and similarity search queries) with key rotation.
+Uses the Gemini batchEmbedContents REST API for embedding calls
+with key rotation across GEMINI_API_KEYS.
 
-Architecture:
-  ┌──────────────────────────────────────────────────────────────┐
-  │  NoOpEmbeddings                                              │
-  │  └─ Implements LangChain Embeddings interface                │
-  │  └─ Returns zero-vectors — never calls any external API      │
-  │  └─ Passed to PGVector so it skips dimensionality probing    │
-  │                                                              │
-  │  _batch_embed(texts)                                         │
-  │  └─ KeyPool.get_key() → rotates across N Gemini API keys     │
-  │  └─ REST API: batchEmbedContents (up to 100 texts/call)      │
-  │                                                              │
-  │  add_documents  → _batch_embed → store.add_embeddings        │
-  │  similarity_search → _batch_embed → similarity_search_by_vector │
-  │                                                              │
-  │  Result: ZERO hidden LangChain embedding calls.              │
-  └──────────────────────────────────────────────────────────────┘
+Stores vectors directly into the refactored 'collections' and
+'embeddings' PostgreSQL tables (no external LangChain tables).
 """
 
-from langchain_postgres import PGVector
-from langchain_core.embeddings import Embeddings
-from langchain_core.documents import Document
 import httpx
-from typing import List
+import uuid as uuid_module
+from typing import List, Optional
+
+from langchain_core.documents import Document
+from sqlalchemy import text as sql_text
 
 from app.db.vector_store import VectorStore
+from app.db.postgres import SessionLocal, Collection, Embedding
 from app.core.key_pool import KeyPool
 from app.config import settings
 from app.utils.logger import logger
 
 # ── Batch size for the Gemini batchEmbedContents API ──────────────────
-# The API accepts up to 100 EmbedContentRequest objects per batch call.
 _EMBED_BATCH_SIZE = 100
 
 _BATCH_EMBED_URL = (
@@ -41,58 +28,104 @@ _BATCH_EMBED_URL = (
     "/models/{model}:batchEmbedContents"
 )
 
-_EMBEDDING_DIM = 768
-
-
-class _NoOpEmbeddings(Embeddings):
-    """Dummy embeddings that satisfy the LangChain PGVector constructor.
-
-    PGVector requires an Embeddings object at init time and may call
-    embed_query() internally to detect vector dimensionality.  This stub
-    returns zero-vectors of the correct dimension so that:
-      • PGVector.__init__() completes without any external API call
-      • No real Gemini API quota is consumed on server startup / reload
-    """
-
-    def embed_documents(self, texts: List[str]) -> List[List[float]]:
-        return [[0.0] * _EMBEDDING_DIM for _ in texts]
-
-    def embed_query(self, text: str) -> List[float]:
-        return [0.0] * _EMBEDDING_DIM
+# Detected at runtime; falls back to settings.embedding_dimension (768)
+_DETECTED_DIMENSION: Optional[int] = None
 
 
 # ── Gemini embedding key pool (rotates across GEMINI_API_KEYS) ────────
 _gemini_key_pool = KeyPool.from_csv(settings.get_gemini_keys(), name="gemini_embed")
 
 
+def _detect_embedding_dimension() -> int:
+    """
+    Detect the actual output dimension of the configured embedding model
+    by making a single batchEmbedContents call.
+
+    Falls back to settings.embedding_dimension if detection fails.
+    Result is cached in _DETECTED_DIMENSION.
+    """
+    global _DETECTED_DIMENSION
+    if _DETECTED_DIMENSION is not None:
+        return _DETECTED_DIMENSION
+
+    model_name = settings.embedding_model
+    url = _BATCH_EMBED_URL.format(model=model_name)
+    api_key = _gemini_key_pool.get_key()
+
+    body = {
+        "requests": [
+            {
+                "model": f"models/{model_name}",
+                "content": {"parts": [{"text": "dimension probe"}]},
+                "taskType": "RETRIEVAL_DOCUMENT",
+                "outputDimensionality": settings.embedding_dimension,
+            }
+        ]
+    }
+
+    try:
+        resp = httpx.post(url, params={"key": api_key}, json=body, timeout=30.0)
+        resp.raise_for_status()
+        data = resp.json()
+        values = data["embeddings"][0]["values"]
+        _DETECTED_DIMENSION = len(values)
+        logger.info(
+            f"Detected embedding dimension: {_DETECTED_DIMENSION} "
+            f"(model={model_name})"
+        )
+        return _DETECTED_DIMENSION
+    except Exception as e:
+        logger.warning(
+            f"Could not detect embedding dimension ({e}) — "
+            f"using config fallback: {settings.embedding_dimension}"
+        )
+        _DETECTED_DIMENSION = settings.embedding_dimension
+        return _DETECTED_DIMENSION
+
+
 class PgVectorStore(VectorStore):
-    """pgvector-backed vector store with key-rotated Gemini embeddings."""
+    """pgvector-backed vector store using native 'collections' and
+    'embeddings' tables with key-rotated Gemini embeddings and hybrid search.
+    """
 
     def __init__(self):
-        self.store = PGVector(
-            embeddings=_NoOpEmbeddings(),
-            collection_name="documents",
-            connection=settings.postgre_url,
+        dimension = _detect_embedding_dimension()
+        self.dimension = dimension
+        self._collection_id: Optional[str] = None
+        logger.info(
+            f"PgVectorStore initialized (collection='documents', dimension={dimension})"
         )
-        logger.info("PgVectorStore initialized (collection='documents')")
+
+    def _get_or_create_collection_id(self) -> str:
+        """Ensure the 'documents' collection exists in the collections table."""
+        if self._collection_id:
+            return self._collection_id
+
+        with SessionLocal() as db:
+            coll = db.query(Collection).filter(Collection.name == "documents").first()
+            if not coll:
+                coll = Collection(
+                    id=uuid_module.uuid4(),
+                    name="documents",
+                    embedding_model=settings.embedding_model,
+                    embedding_dimension=self.dimension,
+                )
+                db.add(coll)
+                db.commit()
+                db.refresh(coll)
+            self._collection_id = str(coll.id)
+            return self._collection_id
 
     # ── Batch embedding via REST API with key rotation ────────────────
 
     def _batch_embed(self, texts: List[str]) -> List[List[float]]:
-        """Embed texts via the Gemini batchEmbedContents REST API.
-
-        Uses KeyPool round-robin rotation so concurrent users spread
-        across all configured Gemini API keys.  Up to 100 texts per
-        API call.
-        """
+        """Embed texts via the Gemini batchEmbedContents REST API with key rotation."""
         all_embeddings: List[List[float]] = []
         model_name = settings.embedding_model
         url = _BATCH_EMBED_URL.format(model=model_name)
 
         for start in range(0, len(texts), _EMBED_BATCH_SIZE):
             batch = texts[start : start + _EMBED_BATCH_SIZE]
-
-            # Rotate to the next API key for this call
             api_key = _gemini_key_pool.get_key()
 
             body = {
@@ -101,18 +134,13 @@ class PgVectorStore(VectorStore):
                         "model": f"models/{model_name}",
                         "content": {"parts": [{"text": t}]},
                         "taskType": "RETRIEVAL_DOCUMENT",
-                        "outputDimensionality": _EMBEDDING_DIM,
+                        "outputDimensionality": self.dimension,
                     }
                     for t in batch
                 ]
             }
 
-            resp = httpx.post(
-                url,
-                params={"key": api_key},
-                json=body,
-                timeout=120.0,
-            )
+            resp = httpx.post(url, params={"key": api_key}, json=body, timeout=120.0)
             resp.raise_for_status()
             data = resp.json()
 
@@ -124,74 +152,166 @@ class PgVectorStore(VectorStore):
     # ── Document ingestion ────────────────────────────────────────────
 
     def add_documents(self, documents: List[Document], session_id: str) -> None:
-        """Store documents with session_id metadata for per-session filtering.
+        """Store document chunks and their vectors into the 'embeddings' table."""
+        if not documents:
+            return
 
-        Works around upstream bugs in langchain-google-genai and
-        langchain-postgres by:
-          1. Embedding via the Gemini REST API directly (key-rotated)
-          2. Inserting rows one at a time (avoids psycopg2 batch bug)
-        """
         for doc in documents:
             doc.metadata["session_id"] = session_id
+            doc.metadata["content"] = doc.page_content
 
         texts = [doc.page_content for doc in documents]
-        metadatas = [doc.metadata for doc in documents]
-
-        # ── Step 1: batch-embed via REST API ──────────────────────────
         embeddings = self._batch_embed(texts)
-        logger.info(
-            f"Computed {len(embeddings)} embeddings in "
-            f"{(len(texts) - 1) // _EMBED_BATCH_SIZE + 1} API call(s) "
-            f"for session {session_id[:8]}..."
-        )
 
-        # ── Step 2: try batch insertion, fall back to single-row on error ───
-        try:
-            self.store.add_embeddings(
-                texts=texts,
-                embeddings=embeddings,
-                metadatas=metadatas,
-            )
-            stored = len(texts)
-        except Exception as e:
-            logger.warning(
-                f"Batch insert failed, falling back to single-row inserts. Error: {e}"
-            )
-            stored = 0
-            for text, embedding, metadata in zip(texts, embeddings, metadatas):
-                self.store.add_embeddings(
-                    texts=[text],
-                    embeddings=[embedding],
-                    metadatas=[metadata],
+        coll_id = uuid_module.UUID(self._get_or_create_collection_id())
+
+        with SessionLocal() as db:
+            for emb, doc in zip(embeddings, documents):
+                row = Embedding(
+                    id=uuid_module.uuid4(),
+                    collection_id=coll_id,
+                    document_chunk_id=None,
+                    embedding=emb,
+                    cmetadata=doc.metadata,
                 )
-                stored += 1
+                db.add(row)
+            db.commit()
 
-        logger.info(f"Stored {stored}/{len(documents)} chunks for session {session_id[:8]}...")
+        logger.info(f"Stored {len(documents)} chunks in embeddings table for session {session_id[:8]}...")
 
-    # ── Similarity search (query embedding via REST + key rotation) ───
+    # ── Similarity search ─────────────────────────────────────────────
 
     def similarity_search(self, query: str, session_id: str, k: int = 4) -> List[Document]:
-        """Retrieve top-k similar documents filtered to the given session.
-
-        Embeds the query via _batch_embed() (key-rotated REST API),
-        then uses similarity_search_by_vector() to avoid any internal
-        LangChain embed_query() call.
-        """
-        # Embed query through our key-rotated batch API
+        """Retrieve top-k similar documents filtered to the given session."""
         query_embedding = self._batch_embed([query])[0]
+        embedding_str = "[" + ",".join(str(x) for x in query_embedding) + "]"
+        coll_id = self._get_or_create_collection_id()
 
-        results = self.store.similarity_search_by_vector(
-            embedding=query_embedding,
-            k=k,
-            filter={"session_id": session_id},
-        )
-        logger.info(
-            f"Similarity search returned {len(results)} results "
-            f"for session {session_id[:8]}..."
-        )
-        return results
+        sql = """
+            SELECT cmetadata ->> 'content' AS content, cmetadata
+            FROM embeddings
+            WHERE collection_id = :coll_id
+              AND cmetadata ->> 'session_id' = :session_id
+            ORDER BY embedding <=> :embedding::vector
+            LIMIT :k
+        """
+        with SessionLocal() as db:
+            rows = db.execute(sql_text(sql), {
+                "coll_id": coll_id,
+                "session_id": session_id,
+                "embedding": embedding_str,
+                "k": k,
+            }).fetchall()
+
+            results = []
+            for row in rows:
+                content = row[0] or ""
+                metadata = row[1] or {}
+                results.append(Document(page_content=content, metadata=metadata))
+
+            logger.info(
+                f"Similarity search returned {len(results)} results "
+                f"for session {session_id[:8]}..."
+            )
+            return results
+
+    # ── Hybrid search: vector + BM25 + RRF ────────────────────────────
+
+    def hybrid_search(
+        self,
+        query: str,
+        session_id: str,
+        k: int = 4,
+        alpha: float = 0.5,
+    ) -> List[Document]:
+        """Hybrid search combining pgvector cosine similarity + PostgreSQL full-text search."""
+        query_embedding = self._batch_embed([query])[0]
+        embedding_str = "[" + ",".join(str(x) for x in query_embedding) + "]"
+        coll_uuid = self._get_or_create_collection_id()
+
+        RRF_K = 60
+        sql = """
+            WITH vector_ranked AS (
+                SELECT
+                    cmetadata ->> 'session_id' AS session_id,
+                    (cmetadata ->> 'content') AS content,
+                    cmetadata,
+                    ROW_NUMBER() OVER (ORDER BY embedding <=> %(embedding)s::vector) AS vec_rank
+                FROM embeddings
+                WHERE collection_id = %(coll_uuid)s
+                  AND cmetadata ->> 'session_id' = %(session_id)s
+            ),
+            keyword_ranked AS (
+                SELECT
+                    cmetadata ->> 'session_id' AS session_id,
+                    (cmetadata ->> 'content') AS content,
+                    cmetadata,
+                    ROW_NUMBER() OVER (
+                        ORDER BY ts_rank_cd(
+                            to_tsvector('english', COALESCE(cmetadata ->> 'content', '')),
+                            plainto_tsquery('english', %(query)s)
+                        ) DESC
+                    ) AS kw_rank
+                FROM embeddings
+                WHERE collection_id = %(coll_uuid)s
+                  AND cmetadata ->> 'session_id' = %(session_id)s
+                  AND to_tsvector('english', COALESCE(cmetadata ->> 'content', '')) @@ plainto_tsquery('english', %(query)s)
+            ),
+            fused AS (
+                SELECT
+                    COALESCE(v.session_id, kw.session_id) AS session_id,
+                    COALESCE(v.content, kw.content) AS content,
+                    COALESCE(v.cmetadata, kw.cmetadata) AS cmetadata,
+                    %(alpha)s * (1.0 / (%(rrf_k)s + v.vec_rank)) +
+                    (1 - %(alpha)s) * (1.0 / (%(rrf_k)s + kw.kw_rank)) AS rrf_score
+                FROM vector_ranked v
+                FULL OUTER JOIN keyword_ranked kw
+                    ON v.session_id = kw.session_id AND v.content = kw.content
+            )
+            SELECT content, cmetadata
+            FROM fused
+            ORDER BY rrf_score DESC
+            LIMIT %(k)s
+        """
+
+        try:
+            with SessionLocal() as db:
+                rows = db.execute(
+                    sql_text(sql),
+                    {
+                        "embedding": embedding_str,
+                        "coll_uuid": coll_uuid,
+                        "session_id": session_id,
+                        "query": query,
+                        "alpha": alpha,
+                        "rrf_k": RRF_K,
+                        "k": k,
+                    },
+                ).fetchall()
+
+                results = []
+                for row in rows:
+                    content = row[0] or ""
+                    metadata = row[1] if row[1] else {}
+                    metadata["session_id"] = session_id
+                    results.append(Document(page_content=content, metadata=metadata))
+
+                logger.info(
+                    f"Hybrid search returned {len(results)} results "
+                    f"for session {session_id[:8]}... (alpha={alpha})"
+                )
+                return results
+
+        except Exception as e:
+            logger.warning(f"Hybrid search failed ({e}) — falling back to similarity search")
+            return self.similarity_search(query, session_id, k)
 
     def delete_by_session(self, session_id: str) -> None:
         """Delete all documents belonging to a session."""
-        self.store.delete(filter={"session_id": session_id})
+        with SessionLocal() as db:
+            db.execute(
+                sql_text("DELETE FROM embeddings WHERE cmetadata ->> 'session_id' = :session_id"),
+                {"session_id": session_id},
+            )
+            db.commit()
         logger.info(f"Deleted all vectors for session {session_id[:8]}...")

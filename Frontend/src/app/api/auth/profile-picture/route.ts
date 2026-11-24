@@ -39,10 +39,17 @@ export async function POST(req: NextRequest) {
 
     const nextResponse = NextResponse.json(data);
 
-    // Forward Set-Cookie header if provided by backend
-    const setCookie = response.headers.get("set-cookie");
-    if (setCookie) {
-      nextResponse.headers.set("set-cookie", setCookie);
+    // Forward ALL Set-Cookie headers from backend (including refreshed JWT cookie)
+    const setCookieHeaders = response.headers.getSetCookie?.() ?? [];
+    if (setCookieHeaders.length > 0) {
+      for (const cookie of setCookieHeaders) {
+        nextResponse.headers.append("set-cookie", cookie);
+      }
+    } else {
+      const setCookie = response.headers.get("set-cookie");
+      if (setCookie) {
+        nextResponse.headers.set("set-cookie", setCookie);
+      }
     }
 
     return nextResponse;

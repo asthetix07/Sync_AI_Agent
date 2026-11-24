@@ -22,6 +22,8 @@ export default function Page() {
     async function checkAuth() {
       try {
         const me = await getMe(controller.signal);
+        if (controller.signal.aborted) return;
+
         if (me) {
           setIsLoggedIn(true);
           window.localStorage.setItem(
@@ -40,11 +42,20 @@ export default function Page() {
           window.localStorage.removeItem(AUTH_STORAGE_KEY);
           setShowLoginDialog(false);
         }
-      } catch {
+      } catch (err: unknown) {
+        if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) return;
+        const cached = window.localStorage.getItem(AUTH_STORAGE_KEY);
+        if (cached) {
+          setIsLoggedIn(true);
+          router.replace("/chat");
+          return;
+        }
         setIsLoggedIn(false);
         setShowLoginDialog(false);
       } finally {
-        setIsCheckingAuth(false);
+        if (!controller.signal.aborted) {
+          setIsCheckingAuth(false);
+        }
       }
     }
     checkAuth();

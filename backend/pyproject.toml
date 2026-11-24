@@ -1,0 +1,35 @@
+[project]
+name = "sync-ai-backend"
+version = "2.0.0"
+description = "Sync AI RAG Chatbot Backend — FastAPI, LangChain, pgvector, OpenRouter"
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "C4", "PLR", "PERF", "RET", "TRY"]
+ignore = ["E501", "B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "auth"]
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_ignores = true
+disallow_untyped_defs = true
+disallow_any_generics = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = [
+    "unit: unit tests",
+    "integration: integration tests",
+]
+
+[tool.pyrefly]
+ignore_errors = ["unannotated-return", "bad-argument-type"]

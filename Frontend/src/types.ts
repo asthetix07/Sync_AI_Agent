@@ -26,4 +26,5 @@ export type {
   GoogleUser,
   GoogleAuthResponse,
   SessionSummary,
+  FeedbackResponse,
 } from "@/lib/api";

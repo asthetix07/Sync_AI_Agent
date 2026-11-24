@@ -41,6 +41,8 @@ const GoogleAuthResponseSchema = z.object({
 const ChatResponseSchema = z.object({
   session_id: z.string(),
   response: z.string(),
+  provider: z.string().optional(),
+  model: z.string().optional(),
 });
 
 const UploadResponseSchema = z.object({
@@ -76,6 +78,10 @@ const ProfilePictureResponseSchema = z.object({
   profile_url: z.string(),
 });
 
+const FeedbackResponseSchema = z.object({
+  status: z.literal("success"),
+});
+
 /* ── Exported TypeScript types (inferred from Zod) ─────── */
 
 export type GoogleUser = z.infer<typeof GoogleUserSchema>;
@@ -87,6 +93,7 @@ export type SessionHistoryMessage = z.infer<typeof SessionHistoryMessageSchema>;
 export type SessionHistoryResponse = z.infer<typeof SessionHistoryResponseSchema>;
 export type MeResponse = z.infer<typeof MeResponseSchema>;
 export type ProfilePictureResponse = z.infer<typeof ProfilePictureResponseSchema>;
+export type FeedbackResponse = z.infer<typeof FeedbackResponseSchema>;
 
 /* ── Silent token refresh ──────────────────────────────── */
 
@@ -164,6 +171,8 @@ export async function logoutUser(signal?: AbortSignal): Promise<void> {
  * Returns user info if authenticated, null if not.
  *
  * Automatically attempts a silent token refresh on 401 before giving up.
+ * Throws on network errors, aborts, or server errors (429, 500) so callers
+ * never mistake a transient glitch for an unauthenticated state.
  */
 export async function getMe(signal?: AbortSignal): Promise<MeResponse | null> {
   try {
@@ -192,28 +201,42 @@ export async function getMe(signal?: AbortSignal): Promise<MeResponse | null> {
           return MeResponseSchema.parse(raw);
         }
       }
+      // Genuinely 401 (both access token and refresh token invalid/expired)
+      return null;
     }
 
-    return null;
-  } catch {
-    return null;
+    // For rate limiting (429) or server errors (500), throw an error so caller
+    // preserves existing cached login state rather than treating it as logged out
+    throw new Error(`Auth check returned status ${res.status}`);
+  } catch (err: unknown) {
+    // Always rethrow aborts so caller's AbortSignal handling works correctly
+    if (signal?.aborted || (err instanceof Error && err.name === "AbortError")) {
+      throw err;
+    }
+    // Rethrow status errors or network errors
+    throw err;
   }
 }
 
 /**
  * Send a chat message and stream the response chunk-by-chunk.
+ *
+ * @param provider - LLM provider override ("openrouter")
+ * @param model - Specific model name override
  */
 export async function sendMessage(
   sessionId: string,
   message: string,
   onChunk: (chunk: string) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  provider?: string,
+  model?: string
 ): Promise<void> {
   const res = await fetch("/api/chat", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ session_id: sessionId, message }),
+    body: JSON.stringify({ session_id: sessionId, message, provider, model }),
     signal,
   });
 
@@ -383,4 +406,26 @@ export async function uploadProfilePicture(
 
   const raw = await res.json();
   return ProfilePictureResponseSchema.parse(raw);
+}
+
+/**
+ * Send message feedback (thumbs up/down) for RLHF.
+ */
+export async function sendFeedback(
+  messageId: string,
+  rating: "up" | "down",
+  signal?: AbortSignal
+): Promise<FeedbackResponse> {
+  const res = await fetch("/api/feedback", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message_id: messageId, rating }),
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(`Feedback failed (${res.status})`);
+  }
+  const raw = await res.json();
+  return FeedbackResponseSchema.parse(raw);
 }

@@ -6,10 +6,15 @@ Multi-user support:
   - API keys can be comma-separated for rotation across concurrent users.
   - e.g., GEMINI_API_KEYS="key1,key2,key3"
   - If only one key is provided, rotation is a no-op (backward compatible).
+
+Configuration unification (refactor):
+  - DATABASE_URL replaces POSTGRE_URL + PG_URL (single PostgreSQL instance).
+  - LLM_PROVIDER selects "openrouter" (default: openrouter).
+  - EMBEDDING_DIMENSION derived from the embedding model (no more hardcoded 768).
 """
 
 from pydantic import field_validator
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from functools import lru_cache
 from pathlib import Path
 from typing import List
@@ -29,36 +34,51 @@ class Settings(BaseSettings):
         "http://localhost:3000",
     ]
 
-    # ── LLM (Gemini) — supports multiple keys ────────────
+    # ── LLM Provider Selection ────────────────────────────
+    # "openrouter" (default) serves all chat/RAG completions via OpenRouter.
+    # Gemini is used ONLY for embeddings (via pgvector_store batchEmbedContents).
+    llm_provider: str = "openrouter"
+
+    # ── OpenRouter (sole chat/RAG provider) — supports multiple keys ──
+    openrouter_api_key: str = ""  # primary key (backward compat)
+    openrouter_api_keys: str = ""  # comma-separated for rotation
+    openrouter_chat_model: str = "nvidia/nemotron-3.5-super-vl:free"
+
+    # ── Gemini (embeddings only) — supports multiple keys ──
+    # Kept strictly for pgvector embedding generation; not used for chat.
     gemini_api_key: str  # primary key (backward compat)
     gemini_api_keys: str = ""  # comma-separated for rotation
-    gemini_classifier_model: str = "gemini-3.1-flash-lite"
-    gemini_chat_model: str = "gemini-3.1-flash-lite"
 
     # ── Web Search (Serper) — supports multiple keys ─────
     serper_api_key: str = ""  # primary key (backward compat)
     serper_api_keys: str = ""  # comma-separated for rotation
 
-    # ── PostgreSQL — vector store (pgvector) ──────────────
-    postgre_url: str  # connection string for the vector DB
+    # ── PostgreSQL — unified connection string ────────────
+    # Single PostgreSQL instance serves both vector data (pgvector)
+    # and chat history. Replaces POSTGRE_URL + PG_URL.
+    database_url: str = ""  # connection string for the unified PostgreSQL DB
 
-    # ── PostgreSQL — chat history / threads ───────────────
-    pg_url: str  # connection string for chat history tables
+    # Backward-compatible aliases (deprecated — use DATABASE_URL)
+    postgre_url: str = ""
+    pg_url: str = ""
 
-    # Google OAuth
+    # ── Google OAuth ──────────────────────────────────────
     google_client_id: str = ""
     frontend_origin: str = "http://localhost:3000"
 
     # ── Vector DB backend ─────────────────────────────────
     vector_store_backend: str = "pgvector"
 
-    # ── Model names ──────────────────────────────────────
-    embedding_model: str = "gemini-embedding-2-preview"
+    # ── Embedding configuration ───────────────────────────
+    embedding_model: str = "gemini-embedding-2"
+    # Dimension is derived from the model at runtime; this is a fallback
+    # only used if the model's actual output dimension cannot be detected.
+    embedding_dimension: int = 768
 
     # ── History window (number of recent message pairs) ───
     history_window: int = 3
 
-    # ── Sync AI identity system prompt ───────────────────
+    # ── Sync AI identity system prompt ────────────────────
     sync_ai_system_prompt: str = ""
 
     @field_validator("sync_ai_system_prompt", mode="before")
@@ -83,6 +103,15 @@ class Settings(BaseSettings):
                 return [origin.strip() for origin in v.split(",")]
         return v
 
+    @field_validator("llm_provider")
+    @classmethod
+    def _validate_llm_provider(cls, v: str) -> str:
+        """Ensure LLM provider is a supported value."""
+        allowed = {"openrouter"}
+        if v.lower() not in allowed:
+            raise ValueError(f"LLM_PROVIDER must be one of {allowed}, got '{v}'")
+        return v.lower()
+
     # ── Memory cache (in-process LRU) ────────────────────
     memory_cache_ttl: int = 300          # seconds before a cached session expires
     memory_cache_max_sessions: int = 100 # max sessions held in-memory
@@ -105,20 +134,36 @@ class Settings(BaseSettings):
 
     # ── Helper: get effective key list for rotation ──────
 
-
     def get_gemini_keys(self) -> str:
-        """Return comma-separated keys, falling back to single key."""
+        """Return comma-separated keys, falling back to single key.
+
+        Gemini keys are used for embeddings only (pgvector_store).
+        """
         return self.gemini_api_keys if self.gemini_api_keys else self.gemini_api_key
+
+    def get_openrouter_keys(self) -> str:
+        """Return comma-separated OpenRouter keys, falling back to single key."""
+        return self.openrouter_api_keys if self.openrouter_api_keys else self.openrouter_api_key
 
     def get_serper_keys(self) -> str:
         """Return comma-separated keys, falling back to single key."""
         return self.serper_api_keys if self.serper_api_keys else self.serper_api_key
 
-    class Config:
-        env_file = str(BACKEND_ENV_FILE)
-        env_file_encoding = "utf-8"
-        extra = "ignore"
-        case_sensitive = False
+    def get_database_url(self) -> str:
+        """Return the unified DATABASE_URL, falling back to POSTGRE_URL/PG_URL."""
+        for url in (self.database_url, self.postgre_url, self.pg_url):
+            if url and url.strip():
+                return url.strip()
+        raise ValueError(
+            "No database URL configured. Set DATABASE_URL (or POSTGRE_URL/PG_URL) in .env"
+        )
+
+    model_config = SettingsConfigDict(
+        env_file=str(BACKEND_ENV_FILE),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
 
 
 @lru_cache()

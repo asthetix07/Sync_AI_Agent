@@ -25,8 +25,14 @@ async def get_current_user(request: Request) -> dict:
     """
     token = get_token_from_cookie(request)
     if not token:
+        # Fallback to Authorization: Bearer <token> header
+        auth_header = request.headers.get("Authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            token = auth_header[7:].strip()
+
+    if not token:
         logger.warning(
-            f"Auth failed: no access_token cookie on {request.method} {request.url.path}"
+            f"Auth failed: no access token on {request.method} {request.url.path}"
         )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

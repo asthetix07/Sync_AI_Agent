@@ -4,7 +4,6 @@ import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Send,
-  Sparkles,
 } from "lucide-react";
 
 interface ChatInputProps {
@@ -24,6 +23,7 @@ export default function ChatInput({
   variant = "chat",
 }: ChatInputProps) {
   const [input, setInput] = useState("");
+  const [isFocused, setIsFocused] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -72,14 +72,18 @@ export default function ChatInput({
   }, [input]);
 
   return (
-    <div className={`w-full ${variant === "home" ? "max-w-2xl" : "max-w-4xl"} mx-auto px-4`}>
+    <div className={`w-full ${variant === "home" ? "max-w-2xl" : "max-w-4xl"} mx-auto px-3 sm:px-4`}>
       <form
         onSubmit={handleSubmit}
-        className="relative flex items-end gap-2 p-3 rounded-2xl transition-all"
+        className="relative flex items-end gap-2 p-2.5 sm:p-3 rounded-2xl transition-all duration-300 ease-out"
         style={{
           background: "var(--color-bg-tertiary)",
-          border: "1px solid var(--color-border-secondary)",
-          boxShadow: "0 25px 50px -12px var(--color-shadow)",
+          border: isFocused
+            ? "1px solid var(--color-border-focus)"
+            : "1px solid var(--color-border-secondary)",
+          boxShadow: isFocused
+            ? "0 0 0 1px var(--color-border-focus), 0 25px 50px -12px var(--color-shadow)"
+            : "0 25px 50px -12px var(--color-shadow)",
         }}
       >
         {/* Attachment Button */}
@@ -97,14 +101,14 @@ export default function ChatInput({
               type="button"
               disabled={isDisabled}
               onClick={() => fileInputRef.current?.click()}
-              className="p-2.5 rounded-full transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="p-2 sm:p-2.5 rounded-full transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:bg-white/5 active:scale-95"
               style={{ color: "var(--color-text-muted)" }}
               title="Upload PDF"
             >
               <img
                 src="/icons8-add-file.svg"
                 alt="Add file"
-                className="w-[20px] h-[20px]"
+                className="w-[18px] h-[18px] sm:w-[20px] sm:h-[20px] transition-transform duration-200 hover:scale-105"
                 style={{ filter: "var(--color-file-icon-filter)" }}
               />
             </button>
@@ -117,10 +121,12 @@ export default function ChatInput({
           rows={1}
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
           onKeyDown={handleKeyDown}
           placeholder={isDisabled ? "Please log in to use Sync AI..." : "Ask Sync AI anything..."}
           disabled={isDisabled}
-          className="flex-1 bg-transparent border-none focus:ring-0 resize-none py-2.5 px-2 text-[15px] leading-relaxed disabled:opacity-50 disabled:cursor-not-allowed"
+          className="flex-1 bg-transparent border-none focus:ring-0 resize-none py-2 sm:py-2.5 px-2 text-sm sm:text-[15px] leading-relaxed disabled:opacity-50 disabled:cursor-not-allowed"
           style={{
             color: "var(--color-text-primary)",
             caretColor: "var(--color-accent)",
@@ -130,32 +136,22 @@ export default function ChatInput({
         />
 
         {/* Right Controls */}
-        <div className="flex items-center gap-1.5 pr-1">
-          {/* Model Badge */}
-          <div
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold tracking-wider uppercase select-none"
-            style={{
-              background: "var(--color-surface-chip)",
-              color: "var(--color-text-faint)",
-            }}
-          >
-            <Sparkles size={12} className="text-indigo-400" />
-            AI
-          </div>
-
+        <div className="flex items-center gap-1.5 pr-1 shrink-0 pb-0.5">
           {/* Send Button */}
           <AnimatePresence>
             {input.trim() && (
               <motion.button
-                initial={{ opacity: 0, scale: 0.8 }}
+                initial={{ opacity: 0, scale: 0.7 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.8 }}
-                transition={{ duration: 0.15 }}
+                exit={{ opacity: 0, scale: 0.7 }}
+                whileHover={{ scale: 1.06 }}
+                whileTap={{ scale: 0.92 }}
+                transition={{ type: "spring", stiffness: 450, damping: 25 }}
                 type="submit"
                 disabled={isLoading || isDisabled}
-                className="p-2.5 bg-indigo-500 hover:bg-indigo-400 text-white rounded-full transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="p-2 sm:p-2.5 bg-indigo-500 hover:bg-indigo-400 text-white rounded-full transition-colors shadow-md shadow-indigo-500/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
-                <Send size={18} />
+                <Send size={16} className="sm:w-[18px] sm:h-[18px]" />
               </motion.button>
             )}
           </AnimatePresence>

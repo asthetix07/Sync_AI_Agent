@@ -11,8 +11,8 @@ Architecture:
   └───────────────────────────────────────────────────────────┘
 
 Usage:
-  gemini_pool = KeyPool.from_csv(settings.get_gemini_keys())
-  key = gemini_pool.get_key()  # thread-safe round-robin
+  openrouter_pool = KeyPool.from_csv(settings.get_openrouter_keys())
+  key = openrouter_pool.get_key()  # thread-safe round-robin
 
 If only 1 key is provided, it works identically to the old system.
 """
@@ -30,13 +30,16 @@ class KeyPool:
     """
 
     def __init__(self, keys: List[str], name: str = "unnamed"):
-        if not keys or all(k.strip() == "" for k in keys):
-            raise ValueError(f"KeyPool '{name}' requires at least one non-empty key")
         self._keys = [k.strip() for k in keys if k.strip()]
         self._name = name
         self._index = 0
         self._lock = threading.Lock()
-        logger.info(f"KeyPool '{name}' initialized with {len(self._keys)} key(s)")
+        if self._keys:
+            logger.info(f"KeyPool '{name}' initialized with {len(self._keys)} key(s)")
+        else:
+            logger.warning(f"KeyPool '{name}' initialized with NO keys — get_key() will raise")
+
+
 
     @classmethod
     def from_csv(cls, csv_string: str, name: str = "unnamed") -> "KeyPool":
@@ -45,7 +48,16 @@ class KeyPool:
         return cls(keys, name)
 
     def get_key(self) -> str:
-        """Get the next API key in round-robin order (thread-safe)."""
+        """Get the next API key in round-robin order (thread-safe).
+
+        Raises:
+            ValueError: If no keys are configured in this pool.
+        """
+        if not self._keys:
+            raise ValueError(
+                f"KeyPool '{self._name}' has no keys configured. "
+                f"Set the corresponding API keys in .env"
+            )
         with self._lock:
             key = self._keys[self._index % len(self._keys)]
             self._index += 1
@@ -61,3 +73,14 @@ class KeyPool:
 
     def __repr__(self) -> str:
         return f"KeyPool(name={self._name!r}, keys={self.count})"
+
+
+# ── Module-level key pools (imported by other modules) ────────────────
+# These are created at import time but will only fail on get_key()
+# if no keys are configured — allowing modules to import without
+# requiring all API keys to be present.
+
+from app.config import settings as _settings  # noqa: E402
+
+openrouter_key_pool = KeyPool.from_csv(_settings.get_openrouter_keys(), name="openrouter")
+serper_key_pool = KeyPool.from_csv(_settings.get_serper_keys(), name="serper")

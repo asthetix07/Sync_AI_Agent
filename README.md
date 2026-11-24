@@ -1,32 +1,49 @@
 <div align="center">
-  <img width="150" height="150" alt="SYNC" src="https://github.com/user-attachments/assets/d5e0ba6c-efff-4b88-a18f-5b9a2bc4e405" />
+  <img width="150" height="150" alt="Sync AI Logo" src="https://github.com/user-attachments/assets/d5e0ba6c-efff-4b88-a18f-5b9a2bc4e405" />
+  
+  # Sync AI
+  **Enterprise-Grade Conversational AI with Hybrid RAG & Contextual Intelligence**
+
+  <p align="center">
+    <a href="https://sync-ai.dev">Website</a> •
+    <a href="#-architecture--key-features">Architecture</a> •
+    <a href="#-api-endpoints">API Reference</a> •
+    <a href="#-getting-started">Getting Started</a> •
+    <a href="#-tech-stack">Tech Stack</a>
+  </p>
 </div>
 
-<div align="center">
-  <a href="https://sync-ai.dev">Sync AI</a>
-</div>
-     
 ---
 
-Sync AI is a full-stack, enterprise-grade conversational AI assistant. It features persistent conversation memory, automated PDF document ingestion via Retrieval-Augmented Generation (RAG), context-aware web search routing, and API key load-balancing.
+Sync AI is a full-stack, production-ready conversational AI assistant built for high concurrency, low latency, and factual reliability. It combines persistent conversation memory, automated PDF ingestion via hybrid Retrieval-Augmented Generation (RAG), context-aware web search routing, and dynamic multi-key API load balancing.
 
-Designed with high concurrency and reliability in mind, it is split into a Next.js frontend and a production-ready FastAPI backend.
+Architected with a modern **FastAPI** backend and a responsive **Next.js 16** frontend, Sync AI provides enterprise-grade security, user isolation, and real-time streaming completions.
 
 ---
 
 ## 🏗️ Architecture & Key Features
 
-### Backend (FastAPI + LangChain)
-- **Context-Aware Agentic Pipeline:** Uses an intelligent query-intent classifier with heuristic pre-filtering to route search queries, minimize latency, and save on LLM token usage.
-- **Dynamic API Key Rotation:** Features custom `KeyPool` rotation for Gemini and Serper search engines to gracefully handle high concurrency and model rate limits.
-- **Robust RAG Pipeline:** Handles PDF ingestion by parsing, semantic/token chunking, embedding generation using Google Gemini, and storing in a PostgreSQL database with the `pgvector` extension.
-- **Thread-Safe Memory & Cache:** Implements checkpointed database session storage coupled with an in-process LRU cache (TTL-based) to ensure fast state retrieval for active threads.
-- **Enterprise-Grade Security:** Equipped with secure CORS controls, HTTP Security Headers, request payload size limitations (DoS protection), and rate-limiting (`slowapi`).
+### 🧠 Intelligent Agent Pipeline
+- **Smart Intent Classifier:** Employs a zero-LLM heuristic pre-filter (~60% of common queries) with an LLM fallback classifier (temperature=0) to intelligently decide when to answer directly versus trigger live web search.
+- **Context-Aware Query Rewriting:** Rewrites multi-turn conversational queries into standalone, search-optimized retrieval prompts resolving pronouns and references.
+- **Real-Time Web Search:** Grounded with the Serper Google Search API to deliver real-time news, live data, and citations without hallucinating knowledge boundaries.
 
-### Frontend (Next.js + TailwindCSS)
-- **Sleek UI/UX:** A responsive sidebar, theme toggle, and messaging canvas.
-- **Real-Time Streaming:** Implements SSE (Server-Sent Events) streaming directly from the LLM for a low-latency chat experience.
-- **Google OAuth:** Integrated secure authentication flow.
+### 📚 Hybrid RAG Pipeline
+- **Multi-Modal Document Parsing:** PDF ingestion pipeline parsing documents into semantic chunks with overlapping context boundaries.
+- **pgvector Vector Store:** High-dimension embeddings stored natively in PostgreSQL using the `pgvector` extension.
+- **Hybrid Search Fusion:** Combines vector cosine similarity with PostgreSQL full-text search (BM25) fused via Reciprocal Rank Fusion (RRF) for superior recall and precision.
+- **Document Chunk Tagging:** All chunks are tagged with `session_id` to guarantee strictly scoped per-session document retrieval.
+
+### ⚡ High Concurrency & Resiliency
+- **Dynamic Key Pools (`KeyPool`):** Thread-safe round-robin API key rotation across `OPENROUTER_API_KEYS`, `SERPER_API_KEYS`, and `GEMINI_API_KEYS` to eliminate rate-limit bottlenecks.
+- **Checkpointed Memory Cache:** Dual-layer memory system featuring an in-process LRU cache (TTL-based) backed by write-through persistence to PostgreSQL. Active sessions retrieve history with 0 database reads.
+- **Strict Role Alternation:** Automatically normalizes conversation history to enforce alternating user/AI message pairs required by modern LLM APIs.
+
+### 🔒 Enterprise Security & User Isolation
+- **Dual Authentication:** Supports secure `httpOnly` JWT cookies (`SameSite=Lax`) with silent token refresh, as well as `Authorization: Bearer <token>` header authentication.
+- **Session Ownership Isolation:** Every conversation session and document is tied to the authenticated user's ID (`sub`). Cross-user session access is blocked with HTTP 403.
+- **Hardened Middleware:** Built-in HSTS, X-Content-Type-Options (`nosniff`), X-Frame-Options (`DENY`), 10 MB payload limits (DoS defense), and distributed rate limiting via `slowapi` (with optional Redis backing).
+- **Profile Customization & Notifications:** Cloudinary service for user avatar uploads and Resend integration for transactional welcome emails on first-time signup.
 
 ---
 
@@ -34,38 +51,75 @@ Designed with high concurrency and reliability in mind, it is split into a Next.
 
 | Component | Technology | Description |
 |---|---|---|
-| **Backend Framework** | [FastAPI](https://fastapi.tiangolo.com/) | High-performance, modern web framework for building APIs with Python. |
-| **Orchestration** | [LangChain](https://www.langchain.com/) | Prompt management, agent tool-calling, and custom chains. |
-| **LLM Inference** | [Gemini]([https://groq.com/](https://cloud.google.com/use-cases/ai-chatbot)) | gemini-3.1-flash-lite for intent classification. |
-| **Vector DB / Storage** | [PostgreSQL](https://www.postgresql.org/) + [pgvector](https://github.com/pgvector/pgvector) | Vector storage, chat history tracking, and session state persistence. |
-| **Embeddings** | [Google Gemini](https://ai.google.dev/) | High-quality text embeddings (`gemini-embedding-2-preview`). |
-| **Search Engine** | [Serper API](https://serper.dev/) | High-speed Google Search API for web grounding. |
-| **Frontend Framework** | [Next.js](https://nextjs.org/) (TypeScript) | Server-side rendering, routing, and component-based UI. |
+| **Backend Framework** | [FastAPI](https://fastapi.tiangolo.com/) (Python 3.10+) | Asynchronous, high-throughput REST API with automatic OpenAPI documentation. |
+| **LLM Inference** | [OpenRouter](https://openrouter.ai/) | High-performance model completions (default: `nvidia/nemotron-3.5-super-vl:free`). |
+| **Embeddings** | [Google Gemini](https://ai.google.dev/) | High-accuracy embedding generation (`gemini-embedding-2`). |
+| **Vector DB & History** | [PostgreSQL](https://www.postgresql.org/) + [pgvector](https://github.com/pgvector/pgvector) | Unified relational database for vector storage, chat history, and user profiles. |
+| **Agent Orchestration** | [LangChain](https://www.langchain.com/) | Prompt templating, tool binding, and streaming output parsers. |
+| **Web Grounding** | [Serper.dev](https://serper.dev/) | Real-time Google News and organic search integration. |
+| **Image & Email Services** | [Cloudinary](https://cloudinary.com/) & [Resend](https://resend.com/) | Profile picture storage/transformations and transactional emails. |
+| **Frontend Framework** | [Next.js 16](https://nextjs.org/) + [Tailwind CSS 4](https://tailwindcss.com/) | Modern React App Router with TypeScript and Server-Sent Events (SSE). |
+
+---
+
+## 📡 API Endpoints
+
+### Chat & Retrieval
+| Method | Endpoint | Description | Rate Limit |
+|---|---|---|---|
+| `POST` | `/chat` | Send a message; streams SSE text chunks (supports RAG and web search). | `20/min` |
+| `POST` | `/upload-pdf` | Upload a PDF file to embed and store chunks into pgvector. | `5/min` |
+
+### Session Management
+| Method | Endpoint | Description | Rate Limit |
+|---|---|---|---|
+| `GET` | `/sessions` | List all active conversation sessions and message counts for the current user. | `30/min` |
+| `GET` | `/sessions/{session_id}` | Retrieve full message history for a specific conversation session. | `30/min` |
+| `DELETE` | `/sessions/{session_id}` | Soft-delete session and cascade-remove all vector embeddings and chunks. | `10/min` |
+
+### Authentication & User Profile
+| Method | Endpoint | Description | Rate Limit |
+|---|---|---|---|
+| `POST` | `/auth/google` | Verify Google ID token, upsert user record, set JWT cookies, and send welcome email. | `10/min` |
+| `POST` | `/auth/refresh` | Mint a new access token using the long-lived refresh token cookie. | `60/min` |
+| `POST` | `/auth/logout` | Clear authentication cookies to securely sign out. | `10/min` |
+| `GET` | `/auth/me` | Retrieve profile metadata for the authenticated user. | `120/min` |
+| `POST` | `/auth/profile-picture` | Upload custom user avatar to Cloudinary and update access token. | `10/min` |
+
+### System & Health
+| Method | Endpoint | Description | Rate Limit |
+|---|---|---|---|
+| `GET` | `/health` | Check connectivity of PostgreSQL, pgvector dimension, and API key pools. | None |
 
 ---
 
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Python 3.10+
-- Node.js 18+
-- PostgreSQL instance running with the `pgvector` extension installed (`CREATE EXTENSION IF NOT EXISTS vector;`)
+- **Python 3.10+**
+- **Node.js 18+** & **npm**
+- **PostgreSQL 14+** with `pgvector` enabled:
+  ```sql
+  CREATE EXTENSION IF NOT EXISTS vector;
+  ```
 
 ---
 
 ### 📥 1. Backend Setup
 
-1. **Navigate to the backend directory:**
+1. **Navigate to backend:**
    ```bash
    cd backend
    ```
 
-2. **Initialize & activate virtual environment:**
+2. **Create and activate a virtual environment:**
    ```bash
+   # Windows (PowerShell)
    python -m venv .venv
-   # Windows
    .venv\Scripts\activate
-   # macOS/Linux
+
+   # Linux / macOS
+   python3 -m venv .venv
    source .venv/bin/activate
    ```
 
@@ -75,18 +129,24 @@ Designed with high concurrency and reliability in mind, it is split into a Next.
    ```
 
 4. **Configure environment variables:**
-   Copy `.env.example` to `.env` and fill in your keys:
    ```bash
    cp .env.example .env
    ```
-   *Note: For production, you can supply comma-separated lists for `GEMINI_API_KEYS`, `GROQ_API_KEYS`, and `SERPER_API_KEYS` to enable automated rotation.*
+   Fill in the necessary keys in `.env`:
+   - `SECRET_KEY`, `ACCESS_TOKEN_EXPIRE_MINUTES`
+   - `DATABASE_URL` (e.g., `postgresql://postgres:password@localhost:5432/sync_ai`)
+   - `OPENROUTER_API_KEY` (or comma-separated `OPENROUTER_API_KEYS` for rotation)
+   - `GEMINI_API_KEY` (or comma-separated `GEMINI_API_KEYS` for embeddings)
+   - `SERPER_API_KEY` (for Google search grounding)
+   - `GOOGLE_CLIENT_ID`
+   - *(Optional)* `REDIS_URL`, `RESEND_API_KEY`, `CLOUDINARY_*`
 
- 5. **Run the API server:**
-   - **For Development (with auto-reload):**
+5. **Run the API server:**
+   - **Development mode (auto-reload):**
      ```bash
      uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
      ```
-   - **For Production (using Gunicorn + Uvicorn workers):**
+   - **Production mode (Gunicorn with Uvicorn workers):**
      ```bash
      gunicorn app.main:app \
        -w 4 \
@@ -96,8 +156,15 @@ Designed with high concurrency and reliability in mind, it is split into a Next.
        --graceful-timeout 30 \
        --access-logfile -
      ```
-   - **Interactive Docs:** [http://localhost:8000/docs](http://localhost:8000/docs) (disabled in production by default)
-   - **Health Endpoint:** [http://localhost:8000/health](http://localhost:8000/health)
+
+6. **Verify the server:**
+   - Interactive Docs: [http://localhost:8000/docs](http://localhost:8000/docs) (available when `COOKIE_SECURE=false`)
+   - Health Status: [http://localhost:8000/health](http://localhost:8000/health)
+
+7. **Run backend tests:**
+   ```bash
+   pytest
+   ```
 
 ---
 
@@ -105,22 +172,22 @@ Designed with high concurrency and reliability in mind, it is split into a Next.
 
 1. **Navigate to the frontend directory:**
    ```bash
-   cd Frontend
+   cd ../Frontend
    ```
 
-2. **Install node modules:**
+2. **Install dependencies:**
    ```bash
    npm install
    ```
 
 3. **Configure environment variables:**
-   Create a `.env.local` file and add the API base URL and your Google OAuth credentials:
+   Create a `.env.local` file:
    ```env
    NEXT_PUBLIC_API_URL=http://localhost:8000
-   NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-google-client-id
+   NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
    ```
 
-4. **Run the development server:**
+4. **Start the Next.js development server:**
    ```bash
    npm run dev
    ```
@@ -128,7 +195,18 @@ Designed with high concurrency and reliability in mind, it is split into a Next.
 
 ---
 
-## 🔗 Links
-[![portfolio](https://img.shields.io/badge/my_portfolio-000?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ovrsenssy.me/)
-[![linkedin](https://img.shields.io/badge/linkedin-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/asthetix07/)
-[![twitter](https://img.shields.io/badge/twitter-1DA1F2?style=for-the-badge&logo=twitter&logoColor=white)](https://x.com/asthetix__07/)
+## 🔒 Production Deployment Checklist
+
+- [ ] **HTTPS Enforced:** Set `COOKIE_SECURE=true` in `.env` to enable secure-only cookies.
+- [ ] **Cookie Domain:** Set `COOKIE_DOMAIN=yourdomain.com` for cross-subdomain authentication.
+- [ ] **CORS Origins:** Configure `BACKEND_CORS_ORIGINS=["https://yourdomain.com"]` in `.env`.
+- [ ] **API Key Rotation:** Provide comma-separated keys for `OPENROUTER_API_KEYS` and `GEMINI_API_KEYS` to prevent rate limiting.
+- [ ] **Distributed Rate Limiting:** Configure `REDIS_URL` to share rate-limit buckets across multiple Uvicorn worker processes.
+- [ ] **Database Connection Pool:** Tune `pool_size` (default: 10) and `max_overflow` (default: 20) in `app/db/postgres.py` according to database server capacity.
+
+---
+
+## 🔗 Connect
+[![Portfolio](https://img.shields.io/badge/Portfolio-000?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ovrsenssy.me/)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/asthetix07/)
+[![Twitter](https://img.shields.io/badge/Twitter-1DA1F2?style=for-the-badge&logo=twitter&logoColor=white)](https://x.com/asthetix__07/)

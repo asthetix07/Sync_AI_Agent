@@ -27,9 +27,7 @@ from datetime import datetime, timezone
 from typing import Optional, List
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
-from langchain_google_genai import ChatGoogleGenerativeAI
-
-from app.config import settings
+from app.core.openrouter import ChatOpenRouter
 from app.utils.logger import logger
 
 
@@ -189,7 +187,7 @@ def _heuristic_classify(user_message: str, history: List[BaseMessage]) -> Option
 def classify_intent(
     user_message: str,
     history: List[BaseMessage],
-    classifier_llm: ChatGoogleGenerativeAI,
+    classifier_llm: ChatOpenRouter,
 ) -> IntentResult:
     """
     Classify user intent using heuristics + LLM fallback.

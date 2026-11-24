@@ -1,27 +1,34 @@
 """
 Conversation memory with in-process LRU checkpointing — THREAD-SAFE.
 
+Persistence uses the refactored `messages` SQLAlchemy table
+(backend/app/db/postgres.py) instead of the legacy LangChain
+`langchain_chat_history` table. The `messages` table was introduced as part
+of the schema v2 refactor specifically to replace `langchain_chat_history`,
+so the old LangChain table is no longer required by the app.
+
 Architecture:
   ┌───────────────────────────────────────────────────────────┐
   │  _SessionCache (per-session checkpoint)                   │
   │  ├─ messages: list[BaseMessage]   ← cached in RAM         │
-  │  ├─ pg_history: PostgresChatMessageHistory                │
-  │  └─ last_access: float           ← for TTL eviction       │
+  │  ├─ last_access: float           ← for TTL eviction       │
   └───────────────────────────────────────────────────────────┘
 
   ┌───────────────────────────────────────────────────────────┐
   │  CheckpointedMemory (global singleton — thread-safe)      │
   │  ├─ _cache: OrderedDict[session_id → _SessionCache]      │
-  │  ├─ _lock: threading.Lock    ← protects all cache ops     │
+  │  ├─ _lock: threading.Lock                                 │
   │  ├─ Reads: served from cache (0 DB calls if warm)        │
-  │  └─ Writes: append to cache + write-through to DB        │
+  │  └─ Writes: append to cache + write-through to DB (messages table)
   └───────────────────────────────────────────────────────────┘
 
 Multi-user safety:
   - All cache operations are protected by a threading.Lock
   - Each user's session is independently cached
   - DB remains the durable source of truth
-  - Connection pool handles concurrent DB access
+  - The session must already exist in `chat_sessions` (registered via
+    register_session_owner) before messages are written, since `messages`
+    has a foreign key to `chat_sessions.session_id`.
 """
 
 import time
@@ -29,88 +36,109 @@ import threading
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import List
+from uuid import UUID
 
-import psycopg
-from psycopg_pool import ConnectionPool
-from langchain_postgres import PostgresChatMessageHistory
-from langchain_core.chat_history import BaseChatMessageHistory
-from langchain_core.messages import BaseMessage
+from sqlalchemy.orm import Query
+from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
 
+from app.db.postgres import SessionLocal, ChatSession
+from app.db.postgres import Message as _ORMMessage
 from app.config import settings
 from app.utils.logger import logger
 
-TABLE_NAME = "langchain_chat_history"
 
-# ── Shared connection pool (bounded, thread-safe) ─────────
-# Increased max_size for concurrent users (was 10, now 20)
-pool = ConnectionPool(
-    conninfo=settings.pg_url,
-    min_size=2,
-    max_size=20,
-    kwargs={"autocommit": True},
-)
-logger.info("Chat-history connection pool created (min=2, max=20)")
-
-# ── Auto-create the chat history table at startup ─────────
-with pool.connection() as _init_conn:
-    PostgresChatMessageHistory.create_tables(_init_conn, TABLE_NAME)
-logger.info(f"Chat history table '{TABLE_NAME}' ensured.")
+# ── Role mapping between ORM rows and LangChain messages ─────────
 
 
-# ── Custom Chat Message History managing pool connections ───
-class PoolPostgresChatMessageHistory(BaseChatMessageHistory):
-    """
-    Postgres Chat Message History wrapper that borrows a connection from the pool
-    only during individual database queries. This prevents holding long-lived DB
-    connections in the memory cache.
-    """
-    def __init__(self, table_name: str, session_id: str, pool: ConnectionPool):
-        self.table_name = table_name
-        self.session_id = session_id
-        self.pool = pool
-
-    @property
-    def messages(self) -> List[BaseMessage]:
-        with self.pool.connection() as conn:
-            history = PostgresChatMessageHistory(
-                self.table_name,
-                self.session_id,
-                sync_connection=conn,
-            )
-            return list(history.messages)
-
-    def add_messages(self, messages: List[BaseMessage]) -> None:
-        with self.pool.connection() as conn:
-            history = PostgresChatMessageHistory(
-                self.table_name,
-                self.session_id,
-                sync_connection=conn,
-            )
-            history.add_messages(messages)
-
-    def clear(self) -> None:
-        with self.pool.connection() as conn:
-            history = PostgresChatMessageHistory(
-                self.table_name,
-                self.session_id,
-                sync_connection=conn,
-            )
-            history.clear()
+def _orm_role_to_message(role: str, content: str) -> BaseMessage:
+    """Convert a stored role string back into a LangChain message."""
+    if role == "ai":
+        return AIMessage(content=content)
+    # "human" (and any legacy role) -> HumanMessage
+    return HumanMessage(content=content)
 
 
-# ── Per-session cache entry ───────────────────────────────
+def _message_to_orm_role(message: BaseMessage) -> str:
+    """Convert a LangChain message into its stored role string."""
+    if isinstance(message, AIMessage):
+        return "ai"
+    return "human"
+
+
+# ── Lightweight history object (duck-typed like BaseChatMessageHistory) ─
+
+
+class _SimpleHistory:
+    """Backward-compatible history handle exposing a `.messages` list."""
+
+    def __init__(self, messages: List[BaseMessage]):
+        self.messages = list(messages)
+
+
+# ── DB helpers (messages table) ──────────────────────────────────
+
+
+def _parse_uuid(session_id: str):
+    try:
+        return UUID(session_id)
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
+def _load_messages(session_id: str) -> List[BaseMessage]:
+    """Read all messages for a session from the `messages` table, oldest first."""
+    session_uuid = _parse_uuid(session_id)
+    if session_uuid is None:
+        return []
+    with SessionLocal() as db:
+        rows: Query = (
+            db.query(_ORMMessage)
+            .filter(_ORMMessage.session_id == session_uuid)
+            .order_by(_ORMMessage.created_at.asc())
+        )
+        return [_orm_role_to_message(r.role, r.content) for r in rows.all()]
+
+
+def _append_message(session_id: str, role: str, content: str) -> None:
+    """Insert one message row into the `messages` table (write-through)."""
+    session_uuid = _parse_uuid(session_id)
+    if session_uuid is None:
+        return
+    with SessionLocal() as db:
+        session_record = db.get(ChatSession, session_uuid)
+        if session_record is None:
+            db.add(ChatSession(session_id=session_uuid, user_id="system"))
+            db.flush()
+        db.add(_ORMMessage(session_id=session_uuid, role=role, content=content))
+        db.commit()
+
+
+def _delete_messages(session_id: str) -> None:
+    """Delete all message rows for a session from the `messages` table."""
+    session_uuid = _parse_uuid(session_id)
+    if session_uuid is None:
+        return
+    with SessionLocal() as db:
+        db.query(_ORMMessage).filter(
+            _ORMMessage.session_id == session_uuid
+        ).delete()
+        db.commit()
+
+
+# ── Per-session cache entry ──────────────────────────────────────
+
+
 @dataclass
 class _SessionCache:
-    """Holds cached messages + the underlying PG history handle."""
-    pg_history: PoolPostgresChatMessageHistory
+    """Holds cached messages for one session."""
     messages: List[BaseMessage] = field(default_factory=list)
     last_access: float = field(default_factory=time.time)
     _loaded: bool = False
 
-    def load_if_needed(self) -> List[BaseMessage]:
-        """Load messages from DB on first access (cold cache)."""
+    def load_if_needed(self, session_id: str) -> List[BaseMessage]:
+        """Load messages from the `messages` table on first access (cold cache)."""
         if not self._loaded:
-            self.messages = list(self.pg_history.messages)
+            self.messages = _load_messages(session_id)
             self._loaded = True
             self.last_access = time.time()
             logger.info(
@@ -123,9 +151,12 @@ class _SessionCache:
         return (time.time() - self.last_access) > ttl
 
 
+# ── CheckpointedMemory ───────────────────────────────────────────
+
+
 class CheckpointedMemory:
     """
-    In-process LRU memory cache over PostgresChatMessageHistory.
+    In-process LRU memory cache over the `messages` table.
     Thread-safe for concurrent multi-user access.
 
     - Reads are served from an OrderedDict cache (O(1) lookup).
@@ -152,31 +183,26 @@ class CheckpointedMemory:
     def _evict_if_needed(self) -> None:
         """Remove oldest sessions when cache is full. Must be called under lock."""
         while len(self._cache) > self._max_sessions:
-            evicted_id, evicted = self._cache.popitem(last=False)
+            evicted_id, _ = self._cache.popitem(last=False)
             logger.info(f"LRU evicted session {evicted_id[:8]}...")
 
     def _get_or_create(self, session_id: str) -> _SessionCache:
-        """Get a cached session or create a new one from DB. Must be called under lock."""
+        """Get a cached session or create a new one. Must be called under lock."""
         if session_id in self._cache:
             entry = self._cache[session_id]
             # Check TTL — if expired, reload from DB
             if entry.is_expired(self._ttl):
                 logger.info(f"TTL expired for session {session_id[:8]}... — reloading")
                 entry._loaded = False
-                entry.load_if_needed()
+                entry.load_if_needed(session_id)
             # Move to end of OrderedDict (most recently used)
             self._cache.move_to_end(session_id)
             entry.last_access = time.time()
             return entry
 
-        # Cache miss: create new entry from DB
+        # Cache miss: create new entry (loaded lazily on first read/write)
         logger.info(f"Cache miss for session {session_id[:8]}... — loading from DB")
-        pg_history = PoolPostgresChatMessageHistory(
-            TABLE_NAME,
-            session_id,
-            pool,
-        )
-        entry = _SessionCache(pg_history=pg_history)
+        entry = _SessionCache()
         self._cache[session_id] = entry
         self._evict_if_needed()
         return entry
@@ -189,62 +215,54 @@ class CheckpointedMemory:
         """
         with self._lock:
             entry = self._get_or_create(session_id)
-            return list(entry.load_if_needed())  # return a copy for safety
+            return list(entry.load_if_needed(session_id))  # return a copy
 
     def add_user_message(self, session_id: str, content: str) -> None:
         """Write-through: append to cache + persist to DB. Thread-safe."""
         with self._lock:
             entry = self._get_or_create(session_id)
-            entry.load_if_needed()
-            entry.pg_history.add_user_message(content)
-            # Refresh cache from the pg_history to stay in sync
-            entry.messages = list(entry.pg_history.messages)
+            entry.load_if_needed(session_id)
+            _append_message(session_id, "human", content)
+            entry.messages.append(HumanMessage(content=content))
             entry.last_access = time.time()
 
     def add_ai_message(self, session_id: str, content: str) -> None:
         """Write-through: append to cache + persist to DB. Thread-safe."""
         with self._lock:
             entry = self._get_or_create(session_id)
-            entry.load_if_needed()
-            entry.pg_history.add_ai_message(content)
-            # Refresh cache from the pg_history to stay in sync
-            entry.messages = list(entry.pg_history.messages)
+            entry.load_if_needed(session_id)
+            _append_message(session_id, "ai", content)
+            entry.messages.append(AIMessage(content=content))
             entry.last_access = time.time()
 
     def clear_session(self, session_id: str) -> None:
         """Clear a session from both cache and DB. Thread-safe."""
         with self._lock:
             if session_id in self._cache:
-                entry = self._cache.pop(session_id)
-                entry.pg_history.clear()
-                logger.info(f"Cleared session {session_id[:8]}... from cache + DB")
-            else:
-                # Not in cache — clear directly from DB
-                pg_history = PoolPostgresChatMessageHistory(
-                    TABLE_NAME,
-                    session_id,
-                    pool,
-                )
-                pg_history.clear()
-                logger.info(f"Cleared session {session_id[:8]}... from DB (was not cached)")
+                self._cache.pop(session_id)
+                logger.info(f"Cleared session {session_id[:8]}... from cache")
+            _delete_messages(session_id)
+            logger.info(f"Cleared session {session_id[:8]}... from DB")
 
-    def get_pg_history(self, session_id: str) -> BaseChatMessageHistory:
+    def get_pg_history(self, session_id: str) -> _SimpleHistory:
         """
-        Get the raw PostgresChatMessageHistory (wrapped in PoolPostgresChatMessageHistory) for a session.
-        Used by session API for direct operations. Thread-safe.
+        Backward-compatible accessor — returns a history object whose
+        `.messages` property reflects the current `messages` table rows.
+        Used by session.py for direct operations. Thread-safe.
         """
         with self._lock:
             entry = self._get_or_create(session_id)
-            return entry.pg_history
+            messages = list(entry.load_if_needed(session_id))
+        return _SimpleHistory(messages)
 
 
-# ── Module-level singleton ────────────────────────────────
+# ── Module-level singleton ───────────────────────────────────────
 memory = CheckpointedMemory()
 
 
-def get_session_history(session_id: str) -> BaseChatMessageHistory:
+def get_session_history(session_id: str) -> _SimpleHistory:
     """
-    Backward-compatible accessor — returns the raw PG history handle.
-    Used by session.py and anywhere that needs the BaseChatMessageHistory interface.
+    Backward-compatible accessor — returns a history object for a session.
+    Used by session.py and anywhere that needs the `.messages` interface.
     """
     return memory.get_pg_history(session_id)

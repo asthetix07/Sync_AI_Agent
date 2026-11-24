@@ -9,7 +9,7 @@ Each user can only see, read, and delete their own sessions.
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from app.core.memory import get_session_history, memory, pool, TABLE_NAME
+from app.core.memory import get_session_history, memory
 from app.core.dependencies import get_current_user
 from app.core.rate_limit import limiter
 from app.db.postgres import (
