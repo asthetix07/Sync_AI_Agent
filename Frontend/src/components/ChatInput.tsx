@@ -1,10 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  Send,
-} from "lucide-react";
+import { motion } from "framer-motion";
 
 interface ChatInputProps {
   onSend: (message: string) => void;
@@ -59,15 +56,17 @@ export default function ChatInput({
 
   // Auto-resize textarea — only grow when there's actual content
   useEffect(() => {
-    if (textareaRef.current) {
-      // Reset height to auto first to correctly measure scrollHeight
-      textareaRef.current.style.height = "auto";
-      if (input.trim().length === 0) {
-        // No content — enforce single-row height
-        textareaRef.current.style.height = "40px";
-      } else {
-        textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 200)}px`;
-      }
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    textarea.style.height = "auto";
+    if (input.trim().length === 0) {
+      textarea.style.height = "44px";
+      textarea.style.overflowY = "hidden";
+    } else {
+      const nextHeight = Math.min(textarea.scrollHeight, 200);
+      textarea.style.height = `${nextHeight}px`;
+      textarea.style.overflowY = textarea.scrollHeight > 200 ? "auto" : "hidden";
     }
   }, [input]);
 
@@ -75,15 +74,15 @@ export default function ChatInput({
     <div className={`w-full ${variant === "home" ? "max-w-2xl" : "max-w-4xl"} mx-auto px-3 sm:px-4`}>
       <form
         onSubmit={handleSubmit}
-        className="relative flex items-end gap-2 p-2.5 sm:p-3 rounded-2xl transition-all duration-300 ease-out"
+        className="relative flex items-end gap-2 p-2.5 sm:p-3 rounded-2xl transition-all duration-300 ease-out backdrop-blur-2xl saturate-150"
         style={{
-          background: "var(--color-bg-tertiary)",
+          background: "var(--glass-bg)",
           border: isFocused
-            ? "1px solid var(--color-border-focus)"
-            : "1px solid var(--color-border-secondary)",
+            ? "1px solid var(--glass-border-vibrant)"
+            : "1px solid var(--glass-border)",
           boxShadow: isFocused
-            ? "0 0 0 1px var(--color-border-focus), 0 25px 50px -12px var(--color-shadow)"
-            : "0 25px 50px -12px var(--color-shadow)",
+            ? "var(--glass-highlight), 0 0 0 1px var(--glass-border-vibrant), 0 24px 52px -12px rgba(99, 102, 241, 0.24)"
+            : "var(--glass-highlight), var(--glass-shadow)",
         }}
       >
         {/* Attachment Button */}
@@ -101,12 +100,12 @@ export default function ChatInput({
               type="button"
               disabled={isDisabled}
               onClick={() => fileInputRef.current?.click()}
-              className="p-2 sm:p-2.5 rounded-full transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:bg-white/5 active:scale-95"
+              className="p-2 sm:p-2.5 transition-all duration-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 opacity-75 hover:opacity-100"
               style={{ color: "var(--color-text-muted)" }}
               title="Upload PDF"
             >
               <img
-                src="/icons8-add-file.svg"
+                src="/Open%20folder.svg"
                 alt="Add file"
                 className="w-[18px] h-[18px] sm:w-[20px] sm:h-[20px] transition-transform duration-200 hover:scale-105"
                 style={{ filter: "var(--color-file-icon-filter)" }}
@@ -130,31 +129,31 @@ export default function ChatInput({
           style={{
             color: "var(--color-text-primary)",
             caretColor: "var(--color-accent)",
-            minHeight: "40px",
+            minHeight: "44px",
             maxHeight: "200px",
+            overflowY: "hidden",
           }}
         />
 
         {/* Right Controls */}
         <div className="flex items-center gap-1.5 pr-1 shrink-0 pb-0.5">
           {/* Send Button */}
-          <AnimatePresence>
-            {input.trim() && (
-              <motion.button
-                initial={{ opacity: 0, scale: 0.7 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.7 }}
-                whileHover={{ scale: 1.06 }}
-                whileTap={{ scale: 0.92 }}
-                transition={{ type: "spring", stiffness: 450, damping: 25 }}
-                type="submit"
-                disabled={isLoading || isDisabled}
-                className="p-2 sm:p-2.5 bg-indigo-500 hover:bg-indigo-400 text-white rounded-full transition-colors shadow-md shadow-indigo-500/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <Send size={16} className="sm:w-[18px] sm:h-[18px]" />
-              </motion.button>
-            )}
-          </AnimatePresence>
+          <motion.button
+            whileHover={{ scale: input.trim() && !isLoading && !isDisabled ? 1.06 : 1 }}
+            whileTap={{ scale: input.trim() && !isLoading && !isDisabled ? 0.92 : 1 }}
+            transition={{ type: "spring", stiffness: 450, damping: 25 }}
+            type="submit"
+            disabled={!input.trim() || isLoading || isDisabled}
+            aria-label="Send message"
+            title="Send message"
+            className="p-2 sm:p-2.5 transition-all duration-200 opacity-80 hover:opacity-100 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+          >
+            <img
+              src="/Send.svg"
+              alt="Send"
+              className="w-[18px] h-[18px] sm:w-[20px] sm:h-[20px]"
+            />
+          </motion.button>
         </div>
       </form>
     </div>

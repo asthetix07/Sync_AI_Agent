@@ -23,14 +23,15 @@
  */
 
 import { z } from "zod";
+import { isValidSessionId } from "@/lib/url";
 
 /* ── Zod schemas for runtime API response validation ───── */
 
 const GoogleUserSchema = z.object({
-  openid: z.string(),
   name: z.string().nullable(),
   email: z.string().email(),
   profile_url: z.string().nullable(),
+  voice: z.string().optional().default("nadine"),
 });
 
 const GoogleAuthResponseSchema = z.object({
@@ -67,10 +68,15 @@ const SessionHistoryResponseSchema = z.object({
 });
 
 const MeResponseSchema = z.object({
-  openid: z.string(),
   email: z.string().email(),
   name: z.string().nullable(),
   profile_url: z.string().nullable().optional(),
+  voice: z.string().optional().default("nadine"),
+});
+
+const VoicePreferenceResponseSchema = z.object({
+  status: z.string(),
+  voice: z.string(),
 });
 
 const ProfilePictureResponseSchema = z.object({
@@ -92,8 +98,24 @@ export type SessionSummary = z.infer<typeof SessionSummarySchema>;
 export type SessionHistoryMessage = z.infer<typeof SessionHistoryMessageSchema>;
 export type SessionHistoryResponse = z.infer<typeof SessionHistoryResponseSchema>;
 export type MeResponse = z.infer<typeof MeResponseSchema>;
+export type VoicePreferenceResponse = z.infer<typeof VoicePreferenceResponseSchema>;
 export type ProfilePictureResponse = z.infer<typeof ProfilePictureResponseSchema>;
 export type FeedbackResponse = z.infer<typeof FeedbackResponseSchema>;
+
+/** Execute a fetch call and silently refresh + retry once on 401. */
+async function fetchWithAuthRefresh(
+  input: string,
+  init: RequestInit
+): Promise<Response> {
+  const res = await fetch(input, { ...init, credentials: "include" });
+  if (res.status === 401) {
+    const refreshed = await refreshToken();
+    if (refreshed) {
+      return fetch(input, { ...init, credentials: "include" });
+    }
+  }
+  return res;
+}
 
 /* ── Silent token refresh ──────────────────────────────── */
 
@@ -248,7 +270,7 @@ export async function sendMessage(
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sessionId, message }),
+        body: JSON.stringify({ session_id: sessionId, message, provider, model }),
         signal,
       });
       if (!retryRes.ok) {
@@ -333,6 +355,9 @@ export async function getSessionHistory(
   sessionId: string,
   signal?: AbortSignal
 ): Promise<SessionHistoryResponse> {
+  if (!isValidSessionId(sessionId)) {
+    throw new Error("Invalid session ID");
+  }
   const res = await fetch(`/api/sessions/${sessionId}`, {
     credentials: "include",
     signal,
@@ -351,6 +376,9 @@ export async function deleteSession(
   sessionId: string,
   signal?: AbortSignal
 ): Promise<void> {
+  if (!isValidSessionId(sessionId)) {
+    throw new Error("Invalid session ID");
+  }
   const res = await fetch(`/api/sessions/${sessionId}`, {
     method: "DELETE",
     credentials: "include",
@@ -428,4 +456,54 @@ export async function sendFeedback(
   }
   const raw = await res.json();
   return FeedbackResponseSchema.parse(raw);
+}
+
+/**
+ * Save the user's preferred TTS voice globally in PostgreSQL.
+ */
+export async function updateUserVoice(
+  voice: string,
+  signal?: AbortSignal
+): Promise<VoicePreferenceResponse> {
+  const res = await fetchWithAuthRefresh("/api/auth/preferences", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ voice }),
+    signal,
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.error || `Failed to save voice (${res.status})`);
+  }
+
+  const raw = await res.json();
+  return VoicePreferenceResponseSchema.parse(raw);
+}
+
+/**
+ * Synthesize speech audio (WAV Blob) for text using the user's saved voice
+ * (or an optional preview voice override).
+ */
+export async function synthesizeSpeech(
+  text: string,
+  voice?: string,
+  signal?: AbortSignal
+): Promise<Blob> {
+  const body: { text: string; voice?: string } = { text };
+  if (voice) body.voice = voice;
+
+  const res = await fetchWithAuthRefresh("/api/tts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.error || `Voice generation failed (${res.status})`);
+  }
+
+  return res.blob();
 }

@@ -4,9 +4,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import { GoogleLogin, type CredentialResponse } from "@react-oauth/google";
 import { signUpWithGoogle } from "@/lib/api";
 
-const AUTH_STORAGE_KEY = "sync_ai_google_auth_user";
-const STATE_STORAGE_KEY = "sync_ai_google_oauth_state";
-
 function createOAuthState() {
   const bytes = new Uint8Array(32);
   window.crypto.getRandomValues(bytes);
@@ -32,10 +29,11 @@ export default function SignupDialog({ isOpen, onClose, onSuccess }: SignupDialo
 
   useEffect(() => {
     if (isOpen) {
-      const storedState = window.sessionStorage.getItem(STATE_STORAGE_KEY);
-      const nextState = storedState || createOAuthState();
-      window.sessionStorage.setItem(STATE_STORAGE_KEY, nextState);
-      setOauthState(nextState);
+      // Generate a fresh single-use cryptographic nonce per login dialog open
+      setOauthState(createOAuthState());
+      setError(null);
+    } else {
+      setOauthState("");
     }
   }, [isOpen]);
 
@@ -58,23 +56,14 @@ export default function SignupDialog({ isOpen, onClose, onSuccess }: SignupDialo
     setError(null);
 
     try {
-      const result = await signUpWithGoogle(
+      await signUpWithGoogle(
         credentialResponse.credential,
         oauthState
       );
-      // Store only non-sensitive profile info (no tokens)
-      window.localStorage.setItem(
-        AUTH_STORAGE_KEY,
-        JSON.stringify({
-          name: result.user.name,
-          email: result.user.email,
-          profile_url: result.user.profile_url,
-        })
-      );
-      window.sessionStorage.removeItem(STATE_STORAGE_KEY);
       onSuccess();
     } catch {
       setError("Google signup failed. Please try again.");
+      setOauthState(createOAuthState());
     } finally {
       setIsSubmitting(false);
     }
@@ -84,7 +73,13 @@ export default function SignupDialog({ isOpen, onClose, onSuccess }: SignupDialo
 
   return (
     <div className={containerClassName} role="dialog" aria-modal="true" style={{ background: 'var(--color-overlay-login)' }}>
-      <div className="w-full max-w-md rounded-lg p-8 shadow-2xl relative" style={{ border: '1px solid var(--color-border-secondary)', background: 'var(--color-bg-secondary)' }}>
+      <div
+        className="w-full max-w-md rounded-2xl p-8 relative overflow-hidden glass-panel"
+        style={{
+          background: 'var(--glass-drawer-bg)',
+          borderColor: 'var(--glass-border-vibrant)',
+        }}
+      >
         <button 
           onClick={onClose} 
           className="absolute top-4 right-4 transition-colors cursor-pointer"

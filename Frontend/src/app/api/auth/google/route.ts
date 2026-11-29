@@ -1,70 +1,88 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  forwardSetCookies,
+  getAuthCookieHeader,
+  getBackendUrl,
+  internalErrorResponse,
+  misconfiguredResponse,
+  NO_STORE_HEADERS,
+  sanitizeUserProfile,
+} from "@/lib/server-proxy";
 
 /**
  * POST /api/auth/google
  *
  * Proxies Google OAuth credential verification to the FastAPI backend.
- * The browser sends { credential, state } here — never directly to the backend.
- *
- * On success, the backend returns `Set-Cookie` headers for both the
- * httpOnly `access_token` and `refresh_token` JWT cookies.
- * This proxy forwards ALL those headers to the browser.
+ * Strips internal identifiers (e.g. `openid`) before responding to the browser.
  */
 export async function POST(req: NextRequest) {
-  const backendUrl = process.env.BACKEND_BASE_URL;
-
+  const backendUrl = getBackendUrl();
   if (!backendUrl) {
-    return NextResponse.json(
-      { error: "Server misconfigured" },
-      { status: 500 }
-    );
+    return misconfiguredResponse();
   }
 
   try {
-    const body = await req.json();
-    const cookieHeader = req.headers.get("cookie") || "";
+    const rawBody = await req.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== "object") {
+      return NextResponse.json(
+        { error: "Invalid request payload" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
 
+    const { credential, token, state } = rawBody as Record<string, unknown>;
+    if (
+      (typeof credential !== "string" || !credential.trim()) &&
+      (typeof token !== "string" || !token.trim())
+    ) {
+      return NextResponse.json(
+        { error: "Authentication credential is required" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const payload: Record<string, string> = {};
+    if (typeof credential === "string" && credential.trim()) {
+      payload.credential = credential;
+    } else if (typeof token === "string" && token.trim()) {
+      payload.token = token;
+    }
+    if (typeof state === "string" && state.trim()) {
+      payload.state = state;
+    }
+
+    const cookieHeader = getAuthCookieHeader(req);
     const response = await fetch(`${backendUrl}/auth/google`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Cookie: cookieHeader,
+        ...(cookieHeader ? { Cookie: cookieHeader } : {}),
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify(payload),
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error("[Server] Google auth backend error:", errorText);
+      console.error("[Server] Google auth backend error:", response.status);
       return NextResponse.json(
         { error: "Authentication failed" },
-        { status: response.status }
+        { status: response.status, headers: NO_STORE_HEADERS }
       );
     }
 
     const data = await response.json();
-
-    // Forward ALL Set-Cookie headers from the backend (access + refresh tokens)
-    const res = NextResponse.json(data);
-    const setCookieHeaders = response.headers.getSetCookie?.() ?? [];
-    if (setCookieHeaders.length > 0) {
-      for (const cookie of setCookieHeaders) {
-        res.headers.append("set-cookie", cookie);
-      }
-    } else {
-      // Fallback for environments where getSetCookie is not available
-      const setCookie = response.headers.get("set-cookie");
-      if (setCookie) {
-        res.headers.set("set-cookie", setCookie);
-      }
+    const sanitizedUser = sanitizeUserProfile(data?.user);
+    if (!sanitizedUser) {
+      return internalErrorResponse();
     }
 
+    const res = NextResponse.json(
+      { status: data.status, user: sanitizedUser },
+      { headers: NO_STORE_HEADERS }
+    );
+    forwardSetCookies(response, res);
     return res;
   } catch (err) {
     console.error("[Server] Google auth proxy error:", err);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return internalErrorResponse();
   }
 }

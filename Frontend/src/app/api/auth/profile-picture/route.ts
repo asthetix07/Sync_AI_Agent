@@ -1,61 +1,92 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  forwardSetCookies,
+  getAuthCookieHeader,
+  getBackendUrl,
+  internalErrorResponse,
+  misconfiguredResponse,
+  NO_STORE_HEADERS,
+  safeErrorMessage,
+} from "@/lib/server-proxy";
+
+const ALLOWED_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 /**
  * POST /api/auth/profile-picture
  *
- * Proxies profile picture upload to FastAPI backend.
- * Forwards httpOnly auth cookies and passes back any updated auth cookies.
+ * Proxies profile picture upload to FastAPI backend without leaking
+ * internal environment variable names or upstream SDK exceptions.
  */
 export async function POST(req: NextRequest) {
-  const backendUrl = process.env.BACKEND_BASE_URL;
-
+  const backendUrl = getBackendUrl();
   if (!backendUrl) {
-    return NextResponse.json(
-      { error: "Server misconfigured: BACKEND_BASE_URL is missing" },
-      { status: 500 }
-    );
+    return misconfiguredResponse();
   }
 
   try {
     const formData = await req.formData();
-    const cookieHeader = req.headers.get("cookie") || "";
+    const file = formData.get("file");
+    if (!(file instanceof File)) {
+      return NextResponse.json(
+        { error: "Image file is required" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      return NextResponse.json(
+        { error: "Invalid image format. Allowed formats: JPG, PNG, WEBP, GIF" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+    if (file.size === 0 || file.size > MAX_AVATAR_BYTES) {
+      return NextResponse.json(
+        { error: "Image file size must be between 1 byte and 5MB" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const cookieHeader = getAuthCookieHeader(req);
+    const upstreamForm = new FormData();
+    upstreamForm.append("file", file);
 
     const response = await fetch(`${backendUrl}/auth/profile-picture`, {
       method: "POST",
-      headers: {
-        Cookie: cookieHeader,
-      },
-      body: formData,
+      headers: cookieHeader ? { Cookie: cookieHeader } : undefined,
+      body: upstreamForm,
     });
 
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
       return NextResponse.json(
-        { error: data.detail || "Failed to update profile picture" },
-        { status: response.status }
+        {
+          error: safeErrorMessage(
+            response.status,
+            "Failed to update profile picture",
+            data?.detail
+          ),
+        },
+        { status: response.status, headers: NO_STORE_HEADERS }
       );
     }
 
-    const nextResponse = NextResponse.json(data);
-
-    // Forward ALL Set-Cookie headers from backend (including refreshed JWT cookie)
-    const setCookieHeaders = response.headers.getSetCookie?.() ?? [];
-    if (setCookieHeaders.length > 0) {
-      for (const cookie of setCookieHeaders) {
-        nextResponse.headers.append("set-cookie", cookie);
-      }
-    } else {
-      const setCookie = response.headers.get("set-cookie");
-      if (setCookie) {
-        nextResponse.headers.set("set-cookie", setCookie);
-      }
-    }
-
+    const nextResponse = NextResponse.json(
+      {
+        status: String(data?.status ?? "success"),
+        profile_url: String(data?.profile_url ?? ""),
+      },
+      { headers: NO_STORE_HEADERS }
+    );
+    forwardSetCookies(response, nextResponse);
     return nextResponse;
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
     console.error("[Server] Profile picture proxy error:", err);
-    return NextResponse.json({ error: message }, { status: 500 });
+    return internalErrorResponse();
   }
 }

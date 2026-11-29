@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""  # primary key (backward compat)
     openrouter_api_keys: str = ""  # comma-separated for rotation
     openrouter_chat_model: str = "nvidia/nemotron-3.5-super-vl:free"
+    openrouter_tts_model: str = "heygen/heygen-voice-1-turbo:free"
 
     # ── Gemini (embeddings only) — supports multiple keys ──
     # Kept strictly for pgvector embedding generation; not used for chat.

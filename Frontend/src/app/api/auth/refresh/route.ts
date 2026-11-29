@@ -1,33 +1,36 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  forwardSetCookies,
+  getAuthCookieHeader,
+  getBackendUrl,
+  internalErrorResponse,
+  misconfiguredResponse,
+  NO_STORE_HEADERS,
+} from "@/lib/server-proxy";
 
 /**
  * POST /api/auth/refresh
  *
- * Proxies the token refresh request to the FastAPI backend.
- * Forwards the browser's cookies so the backend can read the
- * httpOnly `refresh_token` cookie and issue a new `access_token`.
- *
- * On success, the backend returns `Set-Cookie` headers for the
- * new access token. This proxy forwards those headers to the browser.
+ * Proxies silent token refresh to the FastAPI backend and forwards
+ * updated httpOnly Set-Cookie headers without echoing user PII.
  */
 export async function POST(req: NextRequest) {
-  const backendUrl = process.env.BACKEND_BASE_URL;
-
+  const backendUrl = getBackendUrl();
   if (!backendUrl) {
-    return NextResponse.json(
-      { error: "Server misconfigured" },
-      { status: 500 }
-    );
+    return misconfiguredResponse();
   }
 
   try {
-    const cookieHeader = req.headers.get("cookie") || "";
-    const clientIp = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "";
+    const cookieHeader = getAuthCookieHeader(req);
+    const clientIp =
+      req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "";
 
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
-      Cookie: cookieHeader,
     };
+    if (cookieHeader) {
+      headers.Cookie = cookieHeader;
+    }
     if (clientIp) {
       headers["x-forwarded-for"] = clientIp;
     }
@@ -40,33 +43,18 @@ export async function POST(req: NextRequest) {
     if (!response.ok) {
       return NextResponse.json(
         { error: "Token refresh failed" },
-        { status: response.status }
+        { status: response.status, headers: NO_STORE_HEADERS }
       );
     }
 
-    const data = await response.json();
-    const res = NextResponse.json(data);
-
-    // Forward ALL Set-Cookie headers from the backend
-    const setCookieHeaders = response.headers.getSetCookie?.() ?? [];
-    if (setCookieHeaders.length > 0) {
-      for (const cookie of setCookieHeaders) {
-        res.headers.append("set-cookie", cookie);
-      }
-    } else {
-      // Fallback for environments where getSetCookie is not available
-      const setCookie = response.headers.get("set-cookie");
-      if (setCookie) {
-        res.headers.set("set-cookie", setCookie);
-      }
-    }
-
+    const res = NextResponse.json(
+      { status: "refreshed" },
+      { headers: NO_STORE_HEADERS }
+    );
+    forwardSetCookies(response, res);
     return res;
   } catch (err) {
     console.error("[Server] Token refresh proxy error:", err);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return internalErrorResponse();
   }
 }

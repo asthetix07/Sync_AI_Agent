@@ -1,29 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  getAuthCookieHeader,
+  getBackendUrl,
+  internalErrorResponse,
+  misconfiguredResponse,
+  NO_STORE_HEADERS,
+  sanitizeUserProfile,
+} from "@/lib/server-proxy";
 
 /**
  * GET /api/auth/me
  *
- * Proxies the "who am I?" request to the FastAPI backend.
- * Forwards the browser's httpOnly cookie so the backend can
- * extract and verify the JWT to return user info.
+ * Proxies the current-user check to the FastAPI backend.
+ * Strips internal identifiers and never forwards raw backend error bodies.
  */
 export async function GET(req: NextRequest) {
-  const backendUrl = process.env.BACKEND_BASE_URL;
-
+  const backendUrl = getBackendUrl();
   if (!backendUrl) {
-    return NextResponse.json(
-      { error: "Server misconfigured" },
-      { status: 500 }
-    );
+    return misconfiguredResponse();
   }
 
   try {
-    const cookieHeader = req.headers.get("cookie") || "";
-    const clientIp = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "";
+    const cookieHeader = getAuthCookieHeader(req);
+    const clientIp =
+      req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "";
 
-    const headers: Record<string, string> = {
-      Cookie: cookieHeader,
-    };
+    const headers: Record<string, string> = {};
+    if (cookieHeader) {
+      headers.Cookie = cookieHeader;
+    }
     if (clientIp) {
       headers["x-forwarded-for"] = clientIp;
     }
@@ -34,20 +39,26 @@ export async function GET(req: NextRequest) {
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
       return NextResponse.json(
-        { error: response.status === 429 ? "Rate limit exceeded" : "Not authenticated", details: errorText },
-        { status: response.status }
+        {
+          error:
+            response.status === 429
+              ? "Rate limit exceeded"
+              : "Not authenticated",
+        },
+        { status: response.status, headers: NO_STORE_HEADERS }
       );
     }
 
     const data = await response.json();
-    return NextResponse.json(data);
+    const sanitized = sanitizeUserProfile(data);
+    if (!sanitized) {
+      return internalErrorResponse();
+    }
+
+    return NextResponse.json(sanitized, { headers: NO_STORE_HEADERS });
   } catch (err) {
     console.error("[Server] Auth /me proxy error:", err);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return internalErrorResponse();
   }
 }

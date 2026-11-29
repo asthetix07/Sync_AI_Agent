@@ -10,19 +10,44 @@ import { vscDarkPlus, vs } from "react-syntax-highlighter/dist/esm/styles/prism"
 import {
   User,
   Bot,
-  Copy,
   Check,
   RotateCcw,
-  ThumbsUp,
-  ThumbsDown,
   Terminal,
   StopCircle,
   ArrowDown,
+  X,
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  Square,
 } from "lucide-react";
 import type { Message } from "@/types";
-import { sendFeedback } from "@/lib/api";
 import ChatInput from "./ChatInput";
 import { useTheme } from "./ThemeProvider";
+import { playSynthesizedAudio, type AudioPlaybackHandle } from "@/lib/audio";
+import { isSafeImageUrl, isSafeLinkHref } from "@/lib/url";
+
+const JETBRAINS_MONO_FAMILY =
+  'var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+
+function withJetBrainsMono(
+  baseStyle: Record<string, React.CSSProperties>
+): Record<string, React.CSSProperties> {
+  return {
+    ...baseStyle,
+    'pre[class*="language-"]': {
+      ...baseStyle['pre[class*="language-"]'],
+      fontFamily: JETBRAINS_MONO_FAMILY,
+    },
+    'code[class*="language-"]': {
+      ...baseStyle['code[class*="language-"]'],
+      fontFamily: JETBRAINS_MONO_FAMILY,
+    },
+  };
+}
+
+const darkCodeTheme = withJetBrainsMono(vscDarkPlus);
+const lightCodeTheme = withJetBrainsMono(vs);
 
 interface ChatViewProps {
   messages: Message[];
@@ -47,7 +72,7 @@ function UserAvatar({ profileUrl, name }: { profileUrl?: string | null; name?: s
     setError(false);
   }, [profileUrl]);
 
-  if (profileUrl && !error) {
+  if (isSafeImageUrl(profileUrl) && !error) {
     return (
       <img
         src={profileUrl}
@@ -82,15 +107,29 @@ function CopyButton({ text }: { text: string }) {
   }, [text]);
 
   return (
-    <button
+    <motion.button
+      type="button"
+      whileHover={{ scale: 1.15 }}
+      whileTap={{ scale: 0.88 }}
       onClick={handleCopy}
-      className="transition-colors cursor-pointer"
-      style={{ color: "var(--color-text-ghost)" }}
+      title={copied ? "Copied!" : "Copy"}
+      aria-label="Copy"
+      className={`p-1 transition-all cursor-pointer ${
+        copied
+          ? "opacity-100"
+          : "opacity-35 grayscale brightness-75 hover:opacity-100 hover:grayscale-0 hover:brightness-100"
+      }`}
     >
-      {copied ? <Check size={14} className="text-green-400" /> : <Copy size={14} />}
-    </button>
+      {copied ? (
+        <Check size={14} className="text-emerald-400" />
+      ) : (
+        <img src="/Copy.svg" alt="Copy" className="w-[15px] h-[15px]" />
+      )}
+    </motion.button>
   );
 }
+
+const MAX_FEEDBACK_CHARS = 100;
 
 export default function ChatView({
   messages,
@@ -105,9 +144,39 @@ export default function ChatView({
   const scrollRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
 
-  const [feedback, setFeedback] = useState<Record<string, "up" | "down">>({});
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [improvementModalOpen, setImprovementModalOpen] = useState(false);
+  const [improvementText, setImprovementText] = useState("");
+  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isAtBottomRef = useRef(true);
+
+  const [loadingAudioId, setLoadingAudioId] = useState<string | null>(null);
+  const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
+  const audioAbortRef = useRef<AbortController | null>(null);
+  const audioHandleRef = useRef<AudioPlaybackHandle | null>(null);
+
+  const stopCurrentAudio = useCallback(() => {
+    audioAbortRef.current?.abort();
+    audioAbortRef.current = null;
+    audioHandleRef.current?.stop();
+    audioHandleRef.current = null;
+    setLoadingAudioId(null);
+    setPlayingAudioId(null);
+  }, []);
+
+  const showToast = useCallback((type: "success" | "error", message: string) => {
+    setToast({ type, message });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopCurrentAudio();
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, [stopCurrentAudio]);
 
   // Monitor scroll distance from bottom
   const handleScroll = useCallback(() => {
@@ -146,28 +215,79 @@ export default function ChatView({
     }
   }, [messages, isLoading]);
 
-  const handleFeedback = useCallback(async (messageId: string, rating: "up" | "down") => {
-    const current = feedback[messageId];
-    if (current === rating) return;
-    setFeedback((prev) => ({ ...prev, [messageId]: rating }));
-    try {
-      await sendFeedback(messageId, rating);
-    } catch (err) {
-      console.error("Failed to submit feedback", err);
-    }
-  }, [feedback]);
+  const handleImprovementTextChange = useCallback((value: string) => {
+    setImprovementText(value.slice(0, MAX_FEEDBACK_CHARS));
+  }, []);
+
+  const handleImprovementSubmit = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      if (improvementText.trim().length === 0 || improvementText.length > MAX_FEEDBACK_CHARS) return;
+      setImprovementModalOpen(false);
+      setImprovementText("");
+      showToast("success", "Feedback submitted. Thank you for helping improve Sync AI!");
+    },
+    [improvementText, showToast]
+  );
+
+  const handlePlayAudio = useCallback(
+    async (messageId: string, content: string) => {
+      if (!isLoggedIn) {
+        showToast("error", "Please log in to play audio.");
+        return;
+      }
+
+      const wasActive = loadingAudioId === messageId || playingAudioId === messageId;
+      stopCurrentAudio();
+      if (wasActive) return;
+
+      if (!content.trim()) {
+        showToast("error", "No text available to play.");
+        return;
+      }
+
+      const controller = new AbortController();
+      audioAbortRef.current = controller;
+      setLoadingAudioId(messageId);
+
+      try {
+        const handle = await playSynthesizedAudio(content, {
+          signal: controller.signal,
+          onPlayStart: () => {
+            setLoadingAudioId(null);
+            setPlayingAudioId(messageId);
+          },
+          onEnded: () => {
+            setPlayingAudioId((prev) => (prev === messageId ? null : prev));
+            audioHandleRef.current = null;
+          },
+          onError: (err) => {
+            setPlayingAudioId((prev) => (prev === messageId ? null : prev));
+            audioHandleRef.current = null;
+            showToast("error", err.message);
+          },
+        });
+        audioHandleRef.current = handle;
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        setLoadingAudioId((prev) => (prev === messageId ? null : prev));
+        setPlayingAudioId((prev) => (prev === messageId ? null : prev));
+        const msg = err instanceof Error ? err.message : "Failed to generate audio.";
+        showToast("error", msg);
+      }
+    },
+    [isLoggedIn, loadingAudioId, playingAudioId, showToast, stopCurrentAudio]
+  );
 
   return (
     <div
-      className="flex-1 flex flex-col h-dvh overflow-hidden"
-      style={{ background: "var(--color-bg-primary)" }}
+      className="flex-1 flex flex-col h-dvh overflow-hidden relative"
     >
       {/* ── Header ──────────────────────────────────────────── */}
       <div
-        className="h-14 flex items-center justify-between px-6 backdrop-blur-md z-10 shrink-0"
+        className="h-14 flex items-center justify-between px-6 backdrop-blur-xl z-20 shrink-0"
         style={{
-          borderBottom: "1px solid var(--color-border-subtle)",
-          background: "color-mix(in srgb, var(--color-bg-primary) 80%, transparent)",
+          background: "linear-gradient(to bottom, var(--glass-bg) 55%, transparent 100%)",
         }}
       >
         <div className="flex items-center gap-2.5">
@@ -188,7 +308,7 @@ export default function ChatView({
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto pt-6 pb-4 md:pb-5"
+        className="flex-1 overflow-y-auto pt-6 pb-48 md:pb-52 chat-scroll-fog"
       >
         <div className="max-w-4xl mx-auto px-6 space-y-6">
           {messages.map((message) => (
@@ -197,19 +317,13 @@ export default function ChatView({
               initial={{ opacity: 0, y: 10, scale: 0.99 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-              className="flex gap-4 p-5 rounded-2xl"
-              style={
-                message.role === "assistant"
-                  ? {
-                      background: "var(--color-surface-glass)",
-                      border: "1px solid var(--color-border-primary)",
-                    }
-                  : {}
-              }
+              className={`flex gap-4 p-5 rounded-3xl ${
+                message.role === "assistant" ? "chat-fog-assistant" : "chat-fog-user"
+              }`}
             >
               {/* Avatar */}
               <div
-                className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center overflow-hidden"
+                className="relative z-10 w-8 h-8 rounded-full shrink-0 flex items-center justify-center overflow-hidden"
                 style={
                   message.role === "user"
                     ? userProfile?.profile_url
@@ -229,7 +343,7 @@ export default function ChatView({
               </div>
 
               {/* Content */}
-              <div className="flex-1 min-w-0 space-y-2">
+              <div className="relative z-10 flex-1 min-w-0 space-y-2">
                 <div
                   className={`prose max-w-none prose-p:leading-relaxed text-[15px] ${
                     theme === "dark" ? "prose-invert" : ""
@@ -240,6 +354,21 @@ export default function ChatView({
                     remarkPlugins={[remarkMath]}
                     rehypePlugins={[rehypeKatex]}
                     components={{
+                      a({ href, children }) {
+                        if (!isSafeLinkHref(href)) {
+                          return <span>{children}</span>;
+                        }
+                        return (
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline hover:opacity-80"
+                          >
+                            {children}
+                          </a>
+                        );
+                      },
                       code({ className, children, ref, ...props }: React.ComponentPropsWithRef<"code"> & { className?: string }) {
                         const match = /language-(\w+)/.exec(className || "");
                         const codeString = String(children).replace(/\n$/, "");
@@ -273,7 +402,7 @@ export default function ChatView({
                               <CopyButton text={codeString} />
                             </div>
                             <SyntaxHighlighter
-                              style={theme === "dark" ? vscDarkPlus : vs}
+                              style={theme === "dark" ? darkCodeTheme : lightCodeTheme}
                               language={match[1]}
                               PreTag="div"
                               customStyle={{
@@ -281,6 +410,7 @@ export default function ChatView({
                                 background: "var(--color-bg-code)",
                                 padding: "16px",
                                 fontSize: "13px",
+                                fontFamily: JETBRAINS_MONO_FAMILY,
                               }}
                             >
                               {codeString}
@@ -312,40 +442,54 @@ export default function ChatView({
                     style={{ borderTop: "1px solid var(--color-border-subtle)" }}
                   >
                     <motion.button
+                      type="button"
                       whileHover={{ scale: 1.15 }}
-                      whileTap={{ scale: 0.85 }}
-                      onClick={() => handleFeedback(message.id, "up")}
-                      className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                        feedback[message.id] === "up"
-                          ? "text-emerald-400 bg-emerald-500/15 border border-emerald-500/30"
-                          : "hover:text-zinc-200 hover:bg-white/5"
-                      }`}
-                      style={{
-                        color: feedback[message.id] === "up" ? undefined : "var(--color-text-ghost)",
+                      whileTap={{ scale: 0.88 }}
+                      onClick={() => {
+                        setImprovementText("");
+                        setImprovementModalOpen(true);
                       }}
-                      title="Helpful response"
-                      aria-label="Thumbs up"
-                    >
-                      <ThumbsUp size={15} />
-                    </motion.button>
-                    <motion.button
-                      whileHover={{ scale: 1.15 }}
-                      whileTap={{ scale: 0.85 }}
-                      onClick={() => handleFeedback(message.id, "down")}
-                      className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                        feedback[message.id] === "down"
-                          ? "text-rose-400 bg-rose-500/15 border border-rose-500/30"
-                          : "hover:text-zinc-200 hover:bg-white/5"
-                      }`}
-                      style={{
-                        color: feedback[message.id] === "down" ? undefined : "var(--color-text-ghost)",
-                      }}
+                      className="p-1 transition-all cursor-pointer opacity-35 grayscale brightness-75 hover:opacity-100 hover:grayscale-0 hover:brightness-100"
                       title="Needs improvement"
-                      aria-label="Thumbs down"
+                      aria-label="Needs improvement"
                     >
-                      <ThumbsDown size={15} />
+                      <img src="/Dislike.svg" alt="Needs improvement" className="w-[15px] h-[15px]" />
                     </motion.button>
-                    <div className="ml-auto">
+
+                    <div className="ml-auto flex items-center gap-1.5">
+                      <motion.button
+                        type="button"
+                        whileHover={{ scale: 1.15 }}
+                        whileTap={{ scale: 0.88 }}
+                        onClick={() => handlePlayAudio(message.id, message.content)}
+                        className={`p-1 transition-all cursor-pointer ${
+                          loadingAudioId === message.id || playingAudioId === message.id
+                            ? "opacity-100"
+                            : "opacity-35 grayscale brightness-75 hover:opacity-100 hover:grayscale-0 hover:brightness-100"
+                        }`}
+                        title={
+                          loadingAudioId === message.id
+                            ? "Generating voice..."
+                            : playingAudioId === message.id
+                              ? "Stop playback"
+                              : "Play response"
+                        }
+                        aria-label={
+                          loadingAudioId === message.id
+                            ? "Generating voice"
+                            : playingAudioId === message.id
+                              ? "Stop playback"
+                              : "Play response"
+                        }
+                      >
+                        {loadingAudioId === message.id ? (
+                          <Loader2 size={15} className="animate-spin text-indigo-400" />
+                        ) : playingAudioId === message.id ? (
+                          <Square size={14} className="text-indigo-400 fill-indigo-400" />
+                        ) : (
+                          <img src="/Audio%20waves.svg" alt="Play response" className="w-4 h-4" />
+                        )}
+                      </motion.button>
                       <CopyButton text={message.content} />
                     </div>
                   </div>
@@ -359,14 +503,10 @@ export default function ChatView({
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="flex gap-4 p-5 rounded-2xl"
-              style={{
-                background: "var(--color-surface-glass)",
-                border: "1px solid var(--color-border-primary)",
-              }}
+              className="flex gap-4 p-5 rounded-3xl chat-fog-assistant"
             >
               <div
-                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                className="relative z-10 w-8 h-8 rounded-full flex items-center justify-center shrink-0"
                 style={{
                   backgroundImage: `linear-gradient(to bottom right, var(--color-bot-avatar-from), var(--color-bot-avatar-to))`,
                   border: "1px solid var(--color-border-secondary)",
@@ -374,7 +514,7 @@ export default function ChatView({
               >
                 <Bot size={16} style={{ color: "var(--color-text-muted)" }} />
               </div>
-              <div className="flex items-center gap-1.5 pt-2">
+              <div className="relative z-10 flex items-center gap-1.5 pt-2">
                 <span className="typing-dot" />
                 <span className="typing-dot" />
                 <span className="typing-dot" />
@@ -386,12 +526,9 @@ export default function ChatView({
 
       {/* ── Input Area ──────────────────────────────────────── */}
       <div
-        className="mt-auto relative z-10 px-4 md:px-6 pb-4 md:pb-6 pt-2 shrink-0"
-        style={{
-          background: `linear-gradient(to top, var(--gradient-input-from), var(--gradient-input-via), transparent)`,
-        }}
+        className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 px-4 md:px-6 pb-4 md:pb-6 pt-4"
       >
-        <div className="max-w-4xl mx-auto space-y-3 relative">
+        <div className="pointer-events-auto max-w-4xl mx-auto space-y-3 relative">
           {/* Scroll to bottom button */}
           <AnimatePresence>
             {showScrollBottom && (
@@ -402,10 +539,8 @@ export default function ChatView({
                 transition={{ duration: 0.2 }}
                 onClick={() => scrollToBottom(true)}
                 aria-label="Scroll to bottom"
-                className="absolute -top-12 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full shadow-lg backdrop-blur-md text-xs font-medium cursor-pointer transition-colors z-20"
+                className="absolute -top-12 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors z-20 glass-panel"
                 style={{
-                  background: "var(--color-bg-elevated)",
-                  border: "1px solid var(--color-border-secondary)",
                   color: "var(--color-text-primary)",
                 }}
                 whileHover={{ scale: 1.05 }}
@@ -425,10 +560,9 @@ export default function ChatView({
                 whileTap={{ scale: 0.96, y: 0 }}
                 transition={{ type: "spring", stiffness: 400, damping: 25 }}
                 onClick={onStop}
-                className="flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all cursor-pointer shadow-md"
+                className="flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all cursor-pointer glass-pill"
                 style={{
-                  background: "var(--color-hover-bg)",
-                  border: "1px solid var(--color-border-secondary)",
+                  borderColor: "var(--glass-border-vibrant)",
                   color: "var(--color-text-primary)",
                 }}
               >
@@ -445,10 +579,9 @@ export default function ChatView({
                   transition={{ type: "spring", stiffness: 400, damping: 25 }}
                   onClick={onRegenerate}
                   disabled={!isLoggedIn}
-                  className="flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md"
+                  className="flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed glass-pill"
                   style={{
-                    background: "var(--color-hover-bg)",
-                    border: "1px solid var(--color-border-secondary)",
+                    borderColor: "var(--glass-border-vibrant)",
                     color: "var(--color-text-primary)",
                   }}
                 >
@@ -467,6 +600,132 @@ export default function ChatView({
           />
         </div>
       </div>
+
+      {/* ── Need Improvement Modal ───────────────────────────── */}
+      <AnimatePresence>
+        {improvementModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md"
+            style={{ background: "var(--color-overlay)" }}
+            onClick={() => setImprovementModalOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 12 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-2xl p-6 glass-panel space-y-4"
+              style={{
+                background: "var(--glass-drawer-bg)",
+                borderColor: "var(--glass-border-vibrant)",
+              }}
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <img src="/Dislike.svg" alt="Need improvement" className="w-5 h-5" />
+                  <h3
+                    className="text-base font-semibold"
+                    style={{ color: "var(--color-text-primary)" }}
+                  >
+                    Need Improvement
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setImprovementModalOpen(false)}
+                  aria-label="Close modal"
+                  className="p-1 transition-opacity cursor-pointer opacity-60 hover:opacity-100"
+                  style={{ color: "var(--color-text-tertiary)" }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <p
+                className="text-xs leading-relaxed"
+                style={{ color: "var(--color-text-muted)" }}
+              >
+                Please tell us what could be improved in this response (up to {MAX_FEEDBACK_CHARS} characters).
+              </p>
+
+              <form onSubmit={handleImprovementSubmit} className="space-y-3">
+                <textarea
+                  rows={4}
+                  maxLength={MAX_FEEDBACK_CHARS}
+                  value={improvementText}
+                  onChange={(e) => handleImprovementTextChange(e.target.value)}
+                  placeholder="Write your feedback here..."
+                  className="w-full rounded-xl p-3 text-sm resize-none glass-pill focus:outline-none"
+                  style={{
+                    color: "var(--color-text-primary)",
+                    borderColor: "var(--glass-border)",
+                  }}
+                />
+                <div className="flex items-center justify-between">
+                  <span
+                    className="text-[11px]"
+                    style={{
+                      color:
+                        improvementText.length >= MAX_FEEDBACK_CHARS
+                          ? "var(--color-red-text-hover)"
+                          : "var(--color-text-faint)",
+                    }}
+                  >
+                    {improvementText.length} / {MAX_FEEDBACK_CHARS} chars
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setImprovementModalOpen(false)}
+                      className="px-4 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer glass-pill"
+                      style={{ color: "var(--color-text-secondary)" }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={improvementText.trim().length === 0 || improvementText.length > MAX_FEEDBACK_CHARS}
+                      className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-500 hover:bg-indigo-400 text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      Send
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Toast Notification ──────────────────────────────── */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 16, scale: 0.95 }}
+            transition={{ duration: 0.2 }}
+            className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl text-xs font-medium glass-panel ${
+              toast.type === "success"
+                ? "!border-emerald-500/45"
+                : "!border-rose-500/45"
+            }`}
+            style={{ color: "var(--color-text-primary)" }}
+            role="status"
+          >
+            {toast.type === "success" ? (
+              <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
+            ) : (
+              <AlertCircle size={16} className="text-rose-400 shrink-0" />
+            )}
+            <span>{toast.message}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -9,8 +9,9 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white/80 p-8 md:p-16">
-      <div className="max-w-3xl mx-auto space-y-8">
+    <div className="min-h-screen bg-[#050508] text-white/80 p-6 md:p-16 relative overflow-hidden">
+      <div className="ambient-aurora" aria-hidden="true" />
+      <div className="max-w-3xl mx-auto space-y-8 relative z-10 p-6 md:p-10 rounded-3xl glass-panel">
         <div>
           <h1 className="text-3xl md:text-4xl font-bold text-white mb-2 font-sync-ai">
             {'>>'} Sync AI

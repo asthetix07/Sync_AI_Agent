@@ -7,7 +7,7 @@ import { getMe } from "@/lib/api";
 import HomeView from "@/components/HomeView";
 import SignupDialog from "@/components/SignupDialog";
 
-const AUTH_STORAGE_KEY = "sync_ai_google_auth_user";
+const LEGACY_AUTH_STORAGE_KEY = "sync_ai_google_auth_user";
 
 export default function Page() {
   const router = useRouter();
@@ -17,6 +17,13 @@ export default function Page() {
 
   // ── Verify auth state on mount via httpOnly cookie ─────────
   useEffect(() => {
+    // Scrub any legacy PII previously stored in localStorage
+    try {
+      window.localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
+
     const controller = new AbortController();
 
     async function checkAuth() {
@@ -26,30 +33,15 @@ export default function Page() {
 
         if (me) {
           setIsLoggedIn(true);
-          window.localStorage.setItem(
-            AUTH_STORAGE_KEY,
-            JSON.stringify({
-              name: me.name,
-              email: me.email,
-              profile_url: me.profile_url,
-            })
-          );
           // Authenticated user — redirect to /chat
           router.replace("/chat");
           return;
         } else {
           setIsLoggedIn(false);
-          window.localStorage.removeItem(AUTH_STORAGE_KEY);
           setShowLoginDialog(false);
         }
       } catch (err: unknown) {
         if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) return;
-        const cached = window.localStorage.getItem(AUTH_STORAGE_KEY);
-        if (cached) {
-          setIsLoggedIn(true);
-          router.replace("/chat");
-          return;
-        }
         setIsLoggedIn(false);
         setShowLoginDialog(false);
       } finally {
@@ -73,8 +65,9 @@ export default function Page() {
   }
 
   return (
-    <div className="flex h-dvh overflow-hidden font-sans" style={{ background: 'var(--color-bg-primary)', color: 'var(--color-text-primary)' }}>
-      <main className="flex-1 flex flex-col relative overflow-hidden">
+    <div className="flex h-dvh overflow-hidden font-sans relative" style={{ background: 'var(--color-bg-primary)', color: 'var(--color-text-primary)' }}>
+      <div className="ambient-aurora" aria-hidden="true" />
+      <main className="flex-1 flex flex-col relative overflow-hidden z-10">
         <HomeView
           onSend={() => {
             // Unauthenticated users can't send — prompt login

@@ -72,6 +72,7 @@ class User(Base):
     email = Column(String, nullable=False, index=True)
     name = Column(String, nullable=True)
     profile_url = Column(Text, nullable=True)
+    voice = Column(String, nullable=False, server_default="nadine", default="nadine")
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -200,6 +201,7 @@ def upsert_user_data(
                 name=name,
                 email=email,
                 profile_url=profile_url,
+                voice="nadine",
             )
             db.add(user)
         else:
@@ -216,6 +218,7 @@ def upsert_user_data(
             "name": user.name,
             "email": user.email,
             "profile_url": user.profile_url,
+            "voice": user.voice or "nadine",
             "is_new_user": is_new_user,
         }
 
@@ -234,7 +237,29 @@ def get_user_by_openid(openid: str) -> dict | None:
             "name": user.name,
             "email": user.email,
             "profile_url": user.profile_url,
+            "voice": user.voice or "nadine",
         }
+
+
+def get_user_voice(openid: str) -> str:
+    """Return the user's saved TTS voice preference (defaults to 'nadine')."""
+    with SessionLocal() as db:
+        user = db.query(User).filter(User.openid == openid).first()
+        if user and user.voice:
+            return user.voice
+        return "nadine"
+
+
+def update_user_voice(openid: str, voice: str) -> str:
+    """Persist the user's preferred TTS voice in the users table."""
+    with SessionLocal() as db:
+        user = db.query(User).filter(User.openid == openid).first()
+        if user is None:
+            raise LookupError(f"User not found for openid '{openid}'")
+        user.voice = voice
+        db.commit()
+        db.refresh(user)
+        return user.voice
 
 
 def register_session_owner(session_id: str, user_id: str) -> None:
@@ -412,6 +437,16 @@ def create_tables():
 
     # Create all tables from models if they do not exist
     Base.metadata.create_all(bind=engine)
+
+    # Ensure existing users tables get the voice column with default 'nadine'
+    with engine.connect() as conn:
+        try:
+            conn.execute(
+                text("ALTER TABLE users ADD COLUMN IF NOT EXISTS voice VARCHAR NOT NULL DEFAULT 'nadine'")
+            )
+            conn.commit()
+        except Exception as e:
+            logger.debug(f"Users voice column migration note: {e}")
 
     # Create indexes
     _indexes = [

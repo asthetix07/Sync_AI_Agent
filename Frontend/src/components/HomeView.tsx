@@ -46,9 +46,8 @@ export default function HomeView({ onSend, onUploadPdf, isLoggedIn }: HomeViewPr
   return (
     <div
       className="flex-1 flex flex-col items-center justify-center relative overflow-hidden"
-      style={{ background: "var(--color-bg-primary)" }}
     >
-      {/* Background glow orb */}
+      {/* Background glow orbs */}
       <div className="glow-orb" />
 
       <motion.div
@@ -62,10 +61,9 @@ export default function HomeView({ onSend, onUploadPdf, isLoggedIn }: HomeViewPr
           initial={{ opacity: 0, scale: 0.85 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.15 }}
-          className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] uppercase tracking-[0.15em] font-bold"
+          className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] uppercase tracking-[0.15em] font-bold glass-pill"
           style={{
-            background: "var(--color-surface-chip)",
-            border: "1px solid var(--color-border-secondary)",
+            borderColor: "var(--glass-border-vibrant)",
             color: "var(--color-text-badge)",
           }}
         >
@@ -131,18 +129,17 @@ export default function HomeView({ onSend, onUploadPdf, isLoggedIn }: HomeViewPr
               whileTap={{ scale: 0.97 }}
               disabled={!isLoggedIn}
               onClick={() => onSend(item.prompt)}
-              className="flex items-center gap-2 px-3.5 py-2 md:px-4 md:py-2 rounded-full transition-all duration-200 group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-sm"
+              className="flex items-center gap-2 px-3.5 py-2 md:px-4 md:py-2 rounded-full transition-all duration-200 group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-lg glass-pill"
               style={{
-                background: "var(--color-surface-chip)",
-                border: "1px solid var(--color-chip-border)",
+                borderColor: "var(--glass-border)",
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.background = "var(--color-surface-chip-hover)";
-                e.currentTarget.style.borderColor = "var(--color-chip-border-hover)";
+                e.currentTarget.style.background = "linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(6, 182, 212, 0.10))";
+                e.currentTarget.style.borderColor = "var(--glass-border-vibrant)";
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.background = "var(--color-surface-chip)";
-                e.currentTarget.style.borderColor = "var(--color-chip-border)";
+                e.currentTarget.style.background = "var(--glass-bg-subtle)";
+                e.currentTarget.style.borderColor = "var(--glass-border)";
               }}
             >
               <item.icon

@@ -5,13 +5,14 @@ import { useRouter, useParams } from "next/navigation";
 import { v4 as uuidv4 } from "uuid";
 import type { ChatSession, Message } from "@/types";
 import { sendMessage, uploadPdf, listSessions, getSessionHistory, deleteSession, getMe, logoutUser } from "@/lib/api";
+import { isValidSessionId } from "@/lib/url";
 import Sidebar from "@/components/Sidebar";
 import HomeView from "@/components/HomeView";
 import ChatView from "@/components/ChatView";
 import SettingsModal from "@/components/SettingsModal";
 import SignupDialog from "@/components/SignupDialog";
 
-const AUTH_STORAGE_KEY = "sync_ai_google_auth_user";
+const LEGACY_AUTH_STORAGE_KEY = "sync_ai_google_auth_user";
 
 export default function ChatLayout({
   children,
@@ -27,7 +28,7 @@ export default function ChatLayout({
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userProfile, setUserProfile] = useState<{name: string | null, email: string, profile_url?: string | null} | null>(null);
+  const [userProfile, setUserProfile] = useState<{name: string | null, email: string, profile_url?: string | null, voice?: string} | null>(null);
   const [showLoginDialog, setShowLoginDialog] = useState(false);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
 const [settingsOpen, setSettingsOpen] = useState(false);
@@ -43,9 +44,16 @@ const [settingsOpen, setSettingsOpen] = useState(false);
 
   // ── Sync currentSessionId when URL param changes ────────
   useEffect(() => {
-    if (sessionIdFromUrl && sessionIdFromUrl !== currentSessionId) {
-      setCurrentSessionId(sessionIdFromUrl);
-    } else if (!sessionIdFromUrl && currentSessionId) {
+    if (sessionIdFromUrl) {
+      if (!isValidSessionId(sessionIdFromUrl)) {
+        setCurrentSessionId(null);
+        router.replace("/chat");
+        return;
+      }
+      if (sessionIdFromUrl !== currentSessionId) {
+        setCurrentSessionId(sessionIdFromUrl);
+      }
+    } else if (currentSessionId) {
       // URL is /chat (no sessionId) — clear current session
       setCurrentSessionId(null);
     }
@@ -53,67 +61,37 @@ const [settingsOpen, setSettingsOpen] = useState(false);
   }, [sessionIdFromUrl]);
 
   // ── Verify auth state on mount via httpOnly cookie ─────────
-  // getMe() now has built-in silent token refresh on 401,
-  // so this check is resilient to expired access tokens.
+  // getMe() has built-in silent token refresh on 401.
+  // Profile data stays strictly in memory (never persisted to localStorage).
   useEffect(() => {
+    try {
+      window.localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
+
     const controller = new AbortController();
 
     async function checkAuth() {
       try {
-        // Check for cached profile in localStorage first for instant UI
-        const cached = window.localStorage.getItem(AUTH_STORAGE_KEY);
-        if (cached) {
-          try {
-            const profile = JSON.parse(cached);
-            if (profile?.email) {
-              // Show UI as logged in optimistically while verifying
-              setUserProfile(profile);
-              setIsLoggedIn(true);
-            }
-          } catch {
-            // Invalid cached data, ignore
-          }
-        }
-
-        // Verify the httpOnly cookie by hitting /auth/me
-        // (includes automatic silent refresh on 401)
         const me = await getMe(controller.signal);
         if (controller.signal.aborted) return;
 
         if (me) {
           setIsLoggedIn(true);
-          setUserProfile({ name: me.name, email: me.email, profile_url: me.profile_url });
+          setUserProfile({ name: me.name, email: me.email, profile_url: me.profile_url, voice: me.voice });
           setShowLoginDialog(false);
-          // Keep localStorage in sync for profile display (no tokens stored)
-          window.localStorage.setItem(
-            AUTH_STORAGE_KEY,
-            JSON.stringify({
-              name: me.name,
-              email: me.email,
-              profile_url: me.profile_url,
-            })
-          );
         } else {
           // Both access token AND refresh token are invalid/expired
-          // — user genuinely needs to re-authenticate
           setIsLoggedIn(false);
           setUserProfile(null);
-          window.localStorage.removeItem(AUTH_STORAGE_KEY);
           setShowLoginDialog(true);
         }
       } catch (err: unknown) {
-        // Only show login dialog for genuine auth failures, not network errors or aborts
         if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) return;
-
-        // Check if we have a cached profile — if so, don't show the modal
-        // (it's likely a transient network issue, not an auth failure)
-        const cached = window.localStorage.getItem(AUTH_STORAGE_KEY);
-        if (!cached) {
-          setIsLoggedIn(false);
-          setShowLoginDialog(true);
-        }
-        // If cached profile exists, stay "logged in" optimistically
-        // The next API call will trigger a proper 401 flow
+        setIsLoggedIn(false);
+        setUserProfile(null);
+        setShowLoginDialog(true);
       } finally {
         if (!controller.signal.aborted) {
           setIsCheckingAuth(false);
@@ -127,9 +105,11 @@ const [settingsOpen, setSettingsOpen] = useState(false);
       const saved = window.localStorage.getItem("sync_ai_ai_settings");
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed.provider === "openrouter") {
+        if (parsed && typeof parsed === "object" && parsed.provider === "openrouter") {
           setAiProvider("openrouter");
-          if (parsed.model) setAiModel(parsed.model);
+          if (typeof parsed.model === "string" && parsed.model.trim()) {
+            setAiModel(parsed.model);
+          }
         } else {
           // Clean up legacy provider (e.g. "groq") from localStorage
           window.localStorage.removeItem("sync_ai_ai_settings");
@@ -246,7 +226,11 @@ const [settingsOpen, setSettingsOpen] = useState(false);
       }
     }
     // Clear local state regardless of backend response
-    window.localStorage.removeItem(AUTH_STORAGE_KEY);
+    try {
+      window.localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
     setIsLoggedIn(false);
     setUserProfile(null);
     setSessions([]);
@@ -386,7 +370,7 @@ const [settingsOpen, setSettingsOpen] = useState(false);
         setIsLoading(false);
       }
     },
-    [currentSession, router]
+    [currentSession, router, aiProvider, aiModel]
   );
 
   /* ── Stop generating (abort in-flight request) ─────────── */
@@ -484,8 +468,9 @@ const [settingsOpen, setSettingsOpen] = useState(false);
   }
 
   return (
-    <div className="flex h-dvh overflow-hidden font-sans" style={{ background: 'var(--color-bg-primary)', color: 'var(--color-text-primary)' }}>
-      <main className="flex-1 flex flex-col relative overflow-hidden">
+    <div className="flex h-dvh overflow-hidden font-sans relative" style={{ background: 'var(--color-bg-primary)', color: 'var(--color-text-primary)' }}>
+      <div className="ambient-aurora" aria-hidden="true" />
+      <main className="flex-1 flex flex-col relative overflow-hidden z-10">
         {!currentSessionId ? (
           <HomeView onSend={handleSendMessage} onUploadPdf={handleUploadPdf} isLoggedIn={isLoggedIn} />
         ) : (
@@ -528,13 +513,9 @@ const [settingsOpen, setSettingsOpen] = useState(false);
         isLoggedIn={isLoggedIn}
         userProfile={userProfile}
         onProfileUpdated={(newProfileUrl) => {
-          setUserProfile((prev) => {
-            const updated = prev ? { ...prev, profile_url: newProfileUrl } : null;
-            if (updated) {
-              window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(updated));
-            }
-            return updated;
-          });
+          setUserProfile((prev) =>
+            prev ? { ...prev, profile_url: newProfileUrl } : null
+          );
         }}
       />
 
@@ -549,19 +530,15 @@ const [settingsOpen, setSettingsOpen] = useState(false);
           // can flash the signup modal
           router.push("/chat");
           // Re-fetch user profile to populate sidebar
-          getMe().then((me) => {
-            if (me) {
-              setUserProfile({ name: me.name, email: me.email, profile_url: me.profile_url });
-              window.localStorage.setItem(
-                AUTH_STORAGE_KEY,
-                JSON.stringify({
-                  name: me.name,
-                  email: me.email,
-                  profile_url: me.profile_url,
-                })
-              );
-            }
-          });
+          getMe()
+            .then((me) => {
+              if (me) {
+                setUserProfile({ name: me.name, email: me.email, profile_url: me.profile_url, voice: me.voice });
+              }
+            })
+            .catch(() => {
+              // Ignore transient profile refresh error
+            });
         }}
       />
 
@@ -570,13 +547,15 @@ const [settingsOpen, setSettingsOpen] = useState(false);
         onClose={() => setSettingsOpen(false)}
         userProfile={userProfile}
         onProfileUpdated={(newProfileUrl) => {
-          setUserProfile((prev) => {
-            const updated = prev ? { ...prev, profile_url: newProfileUrl } : null;
-            if (updated) {
-              window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(updated));
-            }
-            return updated;
-          });
+          setUserProfile((prev) =>
+            prev ? { ...prev, profile_url: newProfileUrl } : null
+          );
+        }}
+        currentVoice={userProfile?.voice ?? "nadine"}
+        onVoiceUpdated={(newVoice) => {
+          setUserProfile((prev) =>
+            prev ? { ...prev, voice: newVoice } : null
+          );
         }}
         onAiSettingsChange={handleAiSettingsChange}
         currentProvider={aiProvider}

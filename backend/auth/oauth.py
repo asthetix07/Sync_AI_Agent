@@ -12,6 +12,8 @@ Token strategy:
   - GET  /auth/me       → return user info from the access token
 """
 
+import asyncio
+
 from fastapi import APIRouter, HTTPException, Response, status, UploadFile, File, Depends, Request
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
@@ -34,7 +36,10 @@ from app.db.postgres import (
     get_user_by_openid,
     save_user_profile_picture,
     get_user_profile_picture,
+    get_user_voice,
+    update_user_voice,
 )
+from app.models.tts import VoicePreferenceRequest
 from app.utils.cloudinary_service import upload_avatar_image
 from app.utils.email import send_welcome_email
 from app.utils.logger import logger
@@ -59,6 +64,7 @@ class GoogleUserResponse(BaseModel):
     name: str | None = None
     email: str
     profile_url: str | None = None
+    voice: str = "nadine"
 
 
 class GoogleAuthResponse(BaseModel):
@@ -198,6 +204,7 @@ async def refresh_access_token(request: Request, response: Response):
             "email": user["email"],
             "name": user.get("name"),
             "profile_url": user.get("profile_url"),
+            "voice": user.get("voice", "nadine"),
         },
     }
 
@@ -215,12 +222,44 @@ async def logout(request: Request, response: Response):
 async def get_me(request: Request, user: dict = Depends(get_current_user)):
     """Return the current authenticated user's info from the JWT and database."""
     openid = user.get("sub")
-    custom_pic = get_user_profile_picture(openid) if openid else None
+    custom_pic = await asyncio.to_thread(get_user_profile_picture, openid) if openid else None
+    saved_voice = await asyncio.to_thread(get_user_voice, openid) if openid else "nadine"
     return {
         "openid": openid,
         "email": user.get("email"),
         "name": user.get("name"),
         "profile_url": custom_pic or user.get("profile_url"),
+        "voice": saved_voice,
+    }
+
+
+@router.patch("/preferences")
+@limiter.limit("30/minute")
+async def update_preferences(
+    request: Request,
+    body: VoicePreferenceRequest,
+    user: dict = Depends(get_current_user),
+):
+    """Persist user preferences (TTS voice) globally in the users table."""
+    openid = user.get("sub")
+    if not openid:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+        )
+
+    try:
+        saved_voice = await asyncio.to_thread(update_user_voice, openid, body.voice)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        ) from exc
+
+    logger.info(f"Updated voice preference for user {openid[:8]}... -> {saved_voice}")
+    return {
+        "status": "success",
+        "voice": saved_voice,
     }
 
 

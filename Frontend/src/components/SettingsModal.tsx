@@ -17,9 +17,14 @@ import {
   Palette,
   CheckCircle,
   AlertTriangle,
+  Volume2,
+  Play,
+  Square,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
-import { uploadProfilePicture } from "@/lib/api";
+import { uploadProfilePicture, updateUserVoice } from "@/lib/api";
+import { playSynthesizedAudio, type AudioPlaybackHandle } from "@/lib/audio";
+import { isSafeImageUrl } from "@/lib/url";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -28,15 +33,31 @@ interface SettingsModalProps {
     name: string | null;
     email: string;
     profile_url?: string | null;
+    voice?: string;
   } | null;
   onProfileUpdated?: (newProfileUrl: string) => void;
+  currentVoice?: string | null;
+  onVoiceUpdated?: (newVoice: string) => void;
   // AI settings
   onAiSettingsChange?: (provider: "openrouter", model?: string) => void;
   currentProvider?: "openrouter" | null;
   currentModel?: string | null;
 }
 
-type TabType = "profile" | "general" | "model";
+type TabType = "profile" | "general" | "model" | "voice";
+
+const VOICE_OPTIONS = [
+  { id: "nadine", label: "Nadine", isDefault: true },
+  { id: "tabitha", label: "Tabitha" },
+  { id: "bram", label: "Bram" },
+  { id: "gareth", label: "Gareth" },
+  { id: "noelle", label: "Noelle" },
+  { id: "meredith", label: "Meredith" },
+  { id: "sabrina", label: "Sabrina" },
+  { id: "lucian", label: "Lucian" },
+  { id: "weston", label: "Weston" },
+  { id: "vincent", label: "Vincent" },
+];
 
 const AI_MODELS = [
   {
@@ -60,6 +81,8 @@ export default function SettingsModal({
   onClose,
   userProfile,
   onProfileUpdated,
+  currentVoice,
+  onVoiceUpdated,
   onAiSettingsChange,
   currentProvider,
   currentModel,
@@ -82,23 +105,56 @@ export default function SettingsModal({
   );
   const [effortLevel, setEffortLevel] = useState<"low" | "medium" | "high">("medium");
 
+  // Voice settings state
+  const resolvedCurrentVoice = currentVoice || userProfile?.voice || "nadine";
+  const [selectedVoice, setSelectedVoice] = useState<string>(resolvedCurrentVoice);
+  const [isSavingVoice, setIsSavingVoice] = useState(false);
+  const [voiceSaveError, setVoiceSaveError] = useState<string | null>(null);
+  const [voiceSaveSuccess, setVoiceSaveSuccess] = useState(false);
+  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+  const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
+  const previewAbortRef = useRef<AbortController | null>(null);
+  const previewAudioRef = useRef<AudioPlaybackHandle | null>(null);
+
+  const stopPreviewAudio = useCallback(() => {
+    previewAbortRef.current?.abort();
+    previewAbortRef.current = null;
+    previewAudioRef.current?.stop();
+    previewAudioRef.current = null;
+    setIsPreviewLoading(false);
+    setIsPreviewPlaying(false);
+  }, []);
+
   // Handle close with state reset
   const handleClose = useCallback(() => {
+    stopPreviewAudio();
     setSelectedFile(null);
     setPreviewUrl(null);
     setUploadError(null);
     setUploadSuccess(false);
+    setVoiceSaveError(null);
+    setVoiceSaveSuccess(false);
     onClose();
-  }, [onClose]);
+  }, [onClose, stopPreviewAudio]);
 
-  // Clean up object URL on unmount
+  // Clean up object URL and audio preview on unmount
   useEffect(() => {
     return () => {
+      stopPreviewAudio();
       if (previewUrl && previewUrl.startsWith("blob:")) {
         URL.revokeObjectURL(previewUrl);
       }
     };
-  }, [previewUrl]);
+  }, [previewUrl, stopPreviewAudio]);
+
+  // Sync voice selection when modal opens or saved voice changes
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedVoice(resolvedCurrentVoice);
+      setVoiceSaveError(null);
+      setVoiceSaveSuccess(false);
+    }
+  }, [isOpen, resolvedCurrentVoice]);
 
   // Handle ESC key to close modal
   useEffect(() => {
@@ -196,6 +252,65 @@ export default function SettingsModal({
     }
   };
 
+  const handleSaveVoicePreference = async () => {
+    setIsSavingVoice(true);
+    setVoiceSaveError(null);
+    setVoiceSaveSuccess(false);
+
+    try {
+      const res = await updateUserVoice(selectedVoice);
+      setVoiceSaveSuccess(true);
+      onVoiceUpdated?.(res.voice);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to save voice preference";
+      setVoiceSaveError(message);
+    } finally {
+      setIsSavingVoice(false);
+    }
+  };
+
+  const handlePreviewVoice = async () => {
+    if (isPreviewLoading || isPreviewPlaying) {
+      stopPreviewAudio();
+      return;
+    }
+
+    setVoiceSaveError(null);
+    setIsPreviewLoading(true);
+    const controller = new AbortController();
+    previewAbortRef.current = controller;
+
+    try {
+      const label = VOICE_OPTIONS.find((v) => v.id === selectedVoice)?.label ?? selectedVoice;
+      const handle = await playSynthesizedAudio(
+        `Hello! I am ${label}, your Sync AI assistant voice.`,
+        {
+          voice: selectedVoice,
+          signal: controller.signal,
+          onPlayStart: () => {
+            setIsPreviewLoading(false);
+            setIsPreviewPlaying(true);
+          },
+          onEnded: () => {
+            setIsPreviewPlaying(false);
+            previewAudioRef.current = null;
+          },
+          onError: (err) => {
+            setIsPreviewPlaying(false);
+            previewAudioRef.current = null;
+            setVoiceSaveError(err.message);
+          },
+        }
+      );
+      previewAudioRef.current = handle;
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === "AbortError") return;
+      setIsPreviewLoading(false);
+      setIsPreviewPlaying(false);
+      setVoiceSaveError(err instanceof Error ? err.message : "Failed to preview voice");
+    }
+  };
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -214,16 +329,16 @@ export default function SettingsModal({
             exit={{ opacity: 0, scale: 0.94, y: 12 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[90vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+            className="w-full max-w-2xl max-h-[90vh] rounded-2xl overflow-hidden flex flex-col relative glass-panel"
             style={{
-              background: "var(--color-bg-secondary)",
-              border: "1px solid var(--color-border-secondary)",
+              background: "var(--glass-drawer-bg)",
+              borderColor: "var(--glass-border-vibrant)",
             }}
           >
             {/* ── Modal Header ───────────────────────────────── */}
             <div
               className="flex items-center justify-between px-6 py-4 border-b"
-              style={{ borderColor: "var(--color-border-primary)" }}
+              style={{ borderColor: "var(--glass-border)" }}
             >
               <div className="flex items-center gap-2.5">
                 <div
@@ -234,7 +349,7 @@ export default function SettingsModal({
                   }}
                 >
                   <img
-                    src="/icons8-setting.svg"
+                    src="/icons8-settings.svg"
                     alt="Settings"
                     className="w-4 h-4"
                     style={{ filter: "var(--color-settings-icon-filter)" }}
@@ -252,7 +367,7 @@ export default function SettingsModal({
 
               <button
                 onClick={handleClose}
-                className="p-1.5 rounded-lg transition-colors cursor-pointer hover:bg-white/5"
+                className="p-1 transition-opacity cursor-pointer opacity-60 hover:opacity-100"
                 style={{ color: "var(--color-text-tertiary)" }}
                 aria-label="Close settings"
               >
@@ -266,8 +381,8 @@ export default function SettingsModal({
               <div
                 className="flex md:flex-col border-b md:border-b-0 md:border-r p-3 gap-1 shrink-0 overflow-x-auto md:w-48"
                 style={{
-                  borderColor: "var(--color-border-primary)",
-                  background: "var(--color-bg-tertiary)",
+                  borderColor: "var(--glass-border)",
+                  background: "var(--glass-bg-subtle)",
                 }}
               >
                 <button
@@ -335,6 +450,28 @@ export default function SettingsModal({
                   <Cpu size={15} />
                   <span>AI Model & Effort</span>
                 </button>
+
+                <button
+                  onClick={() => setActiveTab("voice")}
+                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium transition-all text-left cursor-pointer ${
+                    activeTab === "voice" ? "shadow-xs" : ""
+                  }`}
+                  style={
+                    activeTab === "voice"
+                      ? {
+                          background: "var(--color-active-bg)",
+                          color: "var(--color-text-primary)",
+                          border: "1px solid var(--color-border-secondary)",
+                        }
+                      : {
+                          color: "var(--color-text-tertiary)",
+                          border: "1px solid transparent",
+                        }
+                  }
+                >
+                  <Volume2 size={15} />
+                  <span>Voice & Audio</span>
+                </button>
               </div>
 
               {/* Tab Content Area */}
@@ -353,11 +490,7 @@ export default function SettingsModal({
 
                     {/* Avatar Display & Action */}
                     <div
-                      className="p-5 rounded-2xl flex flex-col sm:flex-row items-center gap-5"
-                      style={{
-                        background: "var(--color-bg-tertiary)",
-                        border: "1px solid var(--color-border-primary)",
-                      }}
+                      className="p-5 rounded-2xl flex flex-col sm:flex-row items-center gap-5 glass-pill"
                     >
                       <div className="relative group">
                         <div
@@ -367,7 +500,7 @@ export default function SettingsModal({
                             background: "var(--color-active-bg)",
                           }}
                         >
-                          {currentAvatarUrl && !avatarError ? (
+                          {isSafeImageUrl(currentAvatarUrl, { allowBlob: true }) && !avatarError ? (
                             <img
                               src={currentAvatarUrl}
                               alt="Avatar Preview"
@@ -719,6 +852,158 @@ export default function SettingsModal({
                     )}
                   </div>
                 )}
+
+                {/* ── TAB 4: VOICE & AUDIO PREFERENCE ─────────── */}
+                {activeTab === "voice" && (
+                  <div className="space-y-5">
+                    <div>
+                      <h3
+                        className="text-sm font-semibold"
+                        style={{ color: "var(--color-text-primary)" }}
+                      >
+                        Assistant Voice
+                      </h3>
+                      <p
+                        className="text-xs mt-0.5"
+                        style={{ color: "var(--color-text-faint)" }}
+                      >
+                        Choose the voice used when playing back responses. Saved globally to your account.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {VOICE_OPTIONS.map((voice) => {
+                        const isSelected = selectedVoice === voice.id;
+                        const isSaved = resolvedCurrentVoice === voice.id;
+                        return (
+                          <button
+                            key={voice.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedVoice(voice.id);
+                              setVoiceSaveSuccess(false);
+                              setVoiceSaveError(null);
+                            }}
+                            className="p-3 rounded-xl flex items-center justify-between transition-all cursor-pointer text-left"
+                            style={{
+                              background: isSelected
+                                ? "var(--color-active-bg)"
+                                : "var(--color-bg-tertiary)",
+                              border: isSelected
+                                ? "1px solid var(--color-accent)"
+                                : "1px solid var(--color-border-primary)",
+                            }}
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <div
+                                className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
+                                  isSelected
+                                    ? "border-indigo-500 bg-indigo-500/20"
+                                    : "border-white/20"
+                                }`}
+                              >
+                                {isSelected && (
+                                  <div className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                                )}
+                              </div>
+                              <span
+                                className="text-xs font-medium"
+                                style={{ color: "var(--color-text-primary)" }}
+                              >
+                                {voice.label}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              {voice.isDefault && (
+                                <span className="px-1.5 py-0.5 rounded text-[9px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                  Default
+                                </span>
+                              )}
+                              {isSaved && (
+                                <CheckCircle size={13} style={{ color: "var(--color-accent)" }} />
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Preview & Save Actions */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={handlePreviewVoice}
+                        className="px-3.5 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5"
+                        style={{
+                          background: "var(--color-hover-bg-strong)",
+                          border: "1px solid var(--color-border-secondary)",
+                          color: "var(--color-text-secondary)",
+                        }}
+                      >
+                        {isPreviewLoading ? (
+                          <>
+                            <Loader2 size={13} className="animate-spin" />
+                            <span>Loading preview...</span>
+                          </>
+                        ) : isPreviewPlaying ? (
+                          <>
+                            <Square size={12} />
+                            <span>Stop preview</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play size={12} />
+                            <span>Preview Voice</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleSaveVoicePreference}
+                        disabled={isSavingVoice || selectedVoice === resolvedCurrentVoice}
+                        className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-all cursor-pointer flex items-center gap-1.5 shadow-sm disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        {isSavingVoice ? (
+                          <>
+                            <Loader2 size={13} className="animate-spin" />
+                            <span>Saving...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Check size={13} />
+                            <span>Save Preference</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {voiceSaveSuccess && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="p-3 rounded-xl flex items-center gap-2.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20"
+                      >
+                        <Check size={15} className="shrink-0" />
+                        <span>
+                          Voice preference saved globally:{" "}
+                          <span className="font-semibold capitalize">{selectedVoice}</span>
+                        </span>
+                      </motion.div>
+                    )}
+
+                    {voiceSaveError && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="p-3 rounded-xl flex items-start gap-2.5 text-xs text-red-400 bg-red-500/10 border border-red-500/20"
+                      >
+                        <AlertCircle size={15} className="shrink-0 mt-0.5" />
+                        <p className="font-medium">{voiceSaveError}</p>
+                      </motion.div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -726,8 +1011,8 @@ export default function SettingsModal({
             <div
               className="flex items-center justify-end px-6 py-3.5 border-t gap-2"
               style={{
-                borderColor: "var(--color-border-primary)",
-                background: "var(--color-bg-tertiary)",
+                borderColor: "var(--glass-border)",
+                background: "var(--glass-bg-subtle)",
               }}
             >
               <button

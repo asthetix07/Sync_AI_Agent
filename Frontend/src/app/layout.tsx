@@ -1,19 +1,15 @@
 import type { Metadata } from "next";
-import { Inter, Doto } from "next/font/google";
+import { JetBrains_Mono } from "next/font/google";
 import GoogleAuthProvider from "@/components/GoogleAuthProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 
-const inter = Inter({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-sans",
-});
-
-const doto = Doto({
-  subsets: ["latin"],
-  variable: "--font-sync-ai",
-  weight: ["400", "500", "600", "700", "800"],
+  style: ["normal", "italic"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -31,8 +27,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" data-theme="dark" className={`dark ${inter.variable} ${doto.variable}`}>
-      <body className="antialiased">
+    <html lang="en" data-theme="dark" className={`dark ${jetbrainsMono.variable}`}>
+      <body className={`${jetbrainsMono.className} antialiased`}>
         <ThemeProvider>
           <GoogleAuthProvider>{children}</GoogleAuthProvider>
         </ThemeProvider>

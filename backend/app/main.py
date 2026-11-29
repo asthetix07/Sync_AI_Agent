@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
 
-from app.api import chat, upload, session
+from app.api import chat, upload, session, tts
 from app.config import settings
 from app.db.postgres import create_tables, engine
 from app.utils.exceptions import global_exception_handler
@@ -160,6 +160,7 @@ app.add_exception_handler(Exception, global_exception_handler)
 app.include_router(chat.router)
 app.include_router(upload.router)
 app.include_router(session.router)
+app.include_router(tts.router)
 app.include_router(oauth.router)
 
 
