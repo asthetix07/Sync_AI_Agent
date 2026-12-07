@@ -19,12 +19,12 @@ import {
   AlertTriangle,
   Volume2,
   Play,
-  Square,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 import { uploadProfilePicture, updateUserVoice } from "@/lib/api";
 import { playSynthesizedAudio, type AudioPlaybackHandle } from "@/lib/audio";
 import { isSafeImageUrl } from "@/lib/url";
+import MovingAudioWaves from "./MovingAudioWaves";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -947,7 +947,7 @@ export default function SettingsModal({
                           </>
                         ) : isPreviewPlaying ? (
                           <>
-                            <Square size={12} />
+                            <MovingAudioWaves size="sm" />
                             <span>Stop preview</span>
                           </>
                         ) : (

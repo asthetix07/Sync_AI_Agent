@@ -188,11 +188,11 @@ class PgVectorStore(VectorStore):
         coll_id = self._get_or_create_collection_id()
 
         sql = """
-            SELECT cmetadata ->> 'content' AS content, cmetadata
+            SELECT cmetadata ->> 'content' AS content, cmetadata, id
             FROM embeddings
             WHERE collection_id = :coll_id
               AND cmetadata ->> 'session_id' = :session_id
-            ORDER BY embedding <=> :embedding::vector
+            ORDER BY embedding <=> CAST(:embedding AS vector)
             LIMIT :k
         """
         with SessionLocal() as db:
@@ -207,6 +207,7 @@ class PgVectorStore(VectorStore):
             for row in rows:
                 content = row[0] or ""
                 metadata = row[1] or {}
+                metadata["passage_id"] = str(row[2])
                 results.append(Document(page_content=content, metadata=metadata))
 
             logger.info(
@@ -233,45 +234,45 @@ class PgVectorStore(VectorStore):
         sql = """
             WITH vector_ranked AS (
                 SELECT
-                    cmetadata ->> 'session_id' AS session_id,
+                    id,
                     (cmetadata ->> 'content') AS content,
                     cmetadata,
-                    ROW_NUMBER() OVER (ORDER BY embedding <=> %(embedding)s::vector) AS vec_rank
+                    ROW_NUMBER() OVER (ORDER BY embedding <=> CAST(:embedding AS vector), id) AS vec_rank
                 FROM embeddings
-                WHERE collection_id = %(coll_uuid)s
-                  AND cmetadata ->> 'session_id' = %(session_id)s
+                WHERE collection_id = :coll_uuid
+                  AND cmetadata ->> 'session_id' = :session_id
             ),
             keyword_ranked AS (
                 SELECT
-                    cmetadata ->> 'session_id' AS session_id,
+                    id,
                     (cmetadata ->> 'content') AS content,
                     cmetadata,
                     ROW_NUMBER() OVER (
                         ORDER BY ts_rank_cd(
                             to_tsvector('english', COALESCE(cmetadata ->> 'content', '')),
-                            plainto_tsquery('english', %(query)s)
-                        ) DESC
+                            plainto_tsquery('english', :query)
+                        ) DESC, id
                     ) AS kw_rank
                 FROM embeddings
-                WHERE collection_id = %(coll_uuid)s
-                  AND cmetadata ->> 'session_id' = %(session_id)s
-                  AND to_tsvector('english', COALESCE(cmetadata ->> 'content', '')) @@ plainto_tsquery('english', %(query)s)
+                WHERE collection_id = :coll_uuid
+                  AND cmetadata ->> 'session_id' = :session_id
+                  AND to_tsvector('english', COALESCE(cmetadata ->> 'content', '')) @@ plainto_tsquery('english', :query)
             ),
             fused AS (
                 SELECT
-                    COALESCE(v.session_id, kw.session_id) AS session_id,
+                    COALESCE(v.id, kw.id) AS id,
                     COALESCE(v.content, kw.content) AS content,
                     COALESCE(v.cmetadata, kw.cmetadata) AS cmetadata,
-                    %(alpha)s * (1.0 / (%(rrf_k)s + v.vec_rank)) +
-                    (1 - %(alpha)s) * (1.0 / (%(rrf_k)s + kw.kw_rank)) AS rrf_score
+                    :alpha * COALESCE(1.0 / (:rrf_k + v.vec_rank), 0) +
+                    (1 - :alpha) * COALESCE(1.0 / (:rrf_k + kw.kw_rank), 0) AS rrf_score
                 FROM vector_ranked v
                 FULL OUTER JOIN keyword_ranked kw
-                    ON v.session_id = kw.session_id AND v.content = kw.content
+                    ON v.id = kw.id
             )
-            SELECT content, cmetadata
+            SELECT content, cmetadata, id
             FROM fused
-            ORDER BY rrf_score DESC
-            LIMIT %(k)s
+            ORDER BY rrf_score DESC, id
+            LIMIT :k
         """
 
         try:
@@ -294,6 +295,7 @@ class PgVectorStore(VectorStore):
                     content = row[0] or ""
                     metadata = row[1] if row[1] else {}
                     metadata["session_id"] = session_id
+                    metadata["passage_id"] = str(row[2])
                     results.append(Document(page_content=content, metadata=metadata))
 
                 logger.info(

@@ -45,7 +45,7 @@ def test_chat_returns_response():
         mock_memory.add_user_message = MagicMock()
         mock_memory.add_ai_message = MagicMock()
 
-        with patch("app.core.agent._rewrite_query_for_retrieval", return_value="hello"):
+        with patch("app.core.agent.session_has_documents", return_value=False):
             with patch("app.core.rag.get_rag_docs", return_value=[]):
                 with patch("app.core.agent._get_classifier_llm") as mock_cls:
                     mock_cls.return_value.invoke.return_value = MagicMock(

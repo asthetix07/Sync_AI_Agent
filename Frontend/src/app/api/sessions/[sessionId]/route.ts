@@ -36,8 +36,14 @@ export async function GET(
 
   try {
     const cookieHeader = getAuthCookieHeader(req);
+    const citation = req.nextUrl.searchParams.get("citation");
+    if (citation !== null && !isValidUuid(citation)) {
+      return NextResponse.json({ error: "Invalid citation ID" }, { status: 400, headers: NO_STORE_HEADERS });
+    }
+    const path = citation ? `/sessions/${sessionId}/citations/${citation}` : `/sessions/${sessionId}`;
 
-    const response = await fetch(`${backendUrl}/sessions/${sessionId}`, {
+    const response = await fetch(`${backendUrl}${path}`, {
+      cache: "no-store",
       headers: {
         "Content-Type": "application/json",
         ...(cookieHeader ? { Cookie: cookieHeader } : {}),

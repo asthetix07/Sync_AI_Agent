@@ -9,6 +9,7 @@ import uuid
 
 from app.core.rag import (
     format_docs,
+    citation_footer,
     get_rag_docs,
     rag_chat,
     _build_rag_system_prompt,
@@ -34,6 +35,17 @@ def test_build_rag_system_prompt_contains_identity():
     prompt = _build_rag_system_prompt()
     assert "Sync AI" in prompt or "assistant" in prompt.lower()
     assert "context" in prompt.lower()
+
+
+def test_citation_points_to_the_selected_occurrence_of_repeated_text():
+    ids = [str(uuid.uuid4()), str(uuid.uuid4())]
+    docs = [Document(page_content="Same wording", metadata={"passage_id": id_}) for id_ in ids]
+    assert "[S2]\nSame wording" in format_docs(docs)
+    answer = "The second policy repeats this rule [S2]."
+    assert citation_footer(docs, answer) == f"\n\n[S2]: #pdf-source-{ids[1]}"
+    fallback = citation_footer(docs, "Neither passage gives a deadline.")
+    assert "Retrieved passages: [S1] · [S2]" in fallback
+    assert all(id_ in fallback for id_ in ids)
 
 
 def test_get_rag_docs_returns_empty_on_failure():

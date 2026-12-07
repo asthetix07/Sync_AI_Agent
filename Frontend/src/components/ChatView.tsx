@@ -19,13 +19,14 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
-  Square,
 } from "lucide-react";
 import type { Message } from "@/types";
 import ChatInput from "./ChatInput";
+import MovingAudioWaves from "./MovingAudioWaves";
+import PdfCitationDialog from "./PdfCitationDialog";
 import { useTheme } from "./ThemeProvider";
 import { playSynthesizedAudio, type AudioPlaybackHandle } from "@/lib/audio";
-import { isSafeImageUrl, isSafeLinkHref } from "@/lib/url";
+import { isSafeImageUrl, isSafeLinkHref, isValidSessionId } from "@/lib/url";
 
 const JETBRAINS_MONO_FAMILY =
   'var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
@@ -50,6 +51,7 @@ const darkCodeTheme = withJetBrainsMono(vscDarkPlus);
 const lightCodeTheme = withJetBrainsMono(vs);
 
 interface ChatViewProps {
+  sessionId: string;
   messages: Message[];
   isLoading: boolean;
   onSend: (message: string) => void;
@@ -131,7 +133,12 @@ function CopyButton({ text }: { text: string }) {
 
 const MAX_FEEDBACK_CHARS = 100;
 
+function readableAnswer(content: string) {
+  return content.replace(/(?:\r?\n)+(?:\[S\d+\]: #pdf-source-[a-f\d-]{36}|\[W\d+\]: <https?:\/\/[^\s<>]+>)(?=\r?\n|$)/gi, "").trimEnd();
+}
+
 export default function ChatView({
+  sessionId,
   messages,
   isLoading,
   onSend,
@@ -143,6 +150,7 @@ export default function ChatView({
 }: ChatViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
+  const [passageId, setPassageId] = useState<string | null>(null);
 
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [improvementModalOpen, setImprovementModalOpen] = useState(false);
@@ -284,6 +292,10 @@ export default function ChatView({
       className="flex-1 flex flex-col h-dvh overflow-hidden relative"
     >
       {/* ── Header ──────────────────────────────────────────── */}
+      {passageId && (
+        <PdfCitationDialog key={passageId} sessionId={sessionId} passageId={passageId}
+          onClose={() => setPassageId(null)} />
+      )}
       <div
         className="h-14 flex items-center justify-between px-6 backdrop-blur-xl z-20 shrink-0"
         style={{
@@ -355,6 +367,18 @@ export default function ChatView({
                     rehypePlugins={[rehypeKatex]}
                     components={{
                       a({ href, children }) {
+                        if (message.role === "assistant" && href?.startsWith("#pdf-source-")) {
+                          const id = href.slice("#pdf-source-".length);
+                          if (!isValidSessionId(id)) return <span>{children}</span>;
+                          return (
+                            <button type="button" aria-label={`Open PDF citation ${children}`}
+                              className="cursor-pointer rounded px-1 text-xs font-semibold underline"
+                              style={{ color: "var(--color-accent)" }}
+                              onClick={() => setPassageId(id)}>
+                              [{children}]
+                            </button>
+                          );
+                        }
                         if (!isSafeLinkHref(href)) {
                           return <span>{children}</span>;
                         }
@@ -461,7 +485,7 @@ export default function ChatView({
                         type="button"
                         whileHover={{ scale: 1.15 }}
                         whileTap={{ scale: 0.88 }}
-                        onClick={() => handlePlayAudio(message.id, message.content)}
+                        onClick={() => handlePlayAudio(message.id, readableAnswer(message.content))}
                         className={`p-1 transition-all cursor-pointer ${
                           loadingAudioId === message.id || playingAudioId === message.id
                             ? "opacity-100"
@@ -485,12 +509,12 @@ export default function ChatView({
                         {loadingAudioId === message.id ? (
                           <Loader2 size={15} className="animate-spin text-indigo-400" />
                         ) : playingAudioId === message.id ? (
-                          <Square size={14} className="text-indigo-400 fill-indigo-400" />
+                          <MovingAudioWaves size="sm" />
                         ) : (
                           <img src="/Audio%20waves.svg" alt="Play response" className="w-4 h-4" />
                         )}
                       </motion.button>
-                      <CopyButton text={message.content} />
+                      <CopyButton text={readableAnswer(message.content)} />
                     </div>
                   </div>
                 )}

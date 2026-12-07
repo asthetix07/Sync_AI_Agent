@@ -279,11 +279,40 @@ def register_session_owner(session_id: str, user_id: str) -> None:
             db.add(session)
             db.commit()
             logger.info(f"Registered session {str(session_id)[:8]}... owned by user {user_id[:8]}...")
+        elif existing.deleted_at is not None or existing.user_id not in (None, "", user_id):
+            raise PermissionError("Session is unavailable")
         elif existing.user_id is None or existing.user_id == "":
             # Backfill: session exists but has no owner (legacy data)
             existing.user_id = user_id
             db.commit()
             logger.info(f"Backfilled owner for session {str(session_id)[:8]}... → user {user_id[:8]}...")
+
+
+def get_pdf_passage(session_id: str, passage_id: uuid_module.UUID, user_id: str) -> dict | None:
+    """Read the stored excerpt only within its owner's active session."""
+    session_uuid = uuid_module.UUID(session_id)
+    with SessionLocal() as db:
+        metadata = (
+            db.query(Embedding.cmetadata)
+            .filter(
+                Embedding.id == passage_id,
+                Embedding.cmetadata["session_id"].astext == session_id,
+                db.query(ChatSession.session_id).filter(
+                    ChatSession.session_id == session_uuid,
+                    ChatSession.user_id == user_id,
+                    ChatSession.deleted_at.is_(None),
+                ).exists(),
+            )
+            .scalar()
+        )
+    if not metadata:
+        return None
+    page = metadata.get("page")
+    return {
+        "filename": metadata.get("filename") or "Uploaded PDF",
+        "page": page + 1 if type(page) is int and page >= 0 else None,
+        "excerpt": metadata.get("content", ""),
+    }
 
 
 def record_document(session_id: str, filename: str, chunk_count: int) -> Document:

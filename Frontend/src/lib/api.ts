@@ -67,6 +67,23 @@ const SessionHistoryResponseSchema = z.object({
   messages: z.array(SessionHistoryMessageSchema),
 });
 
+const PdfPassageSchema = z.object({
+  filename: z.string(),
+  page: z.number().int().positive().nullable(),
+  excerpt: z.string(),
+});
+
+export type PdfPassage = z.infer<typeof PdfPassageSchema>;
+
+export async function getPdfPassage(sessionId: string, passageId: string, signal: AbortSignal) {
+  const response = await fetchWithAuthRefresh(
+    `/api/sessions/${sessionId}?citation=${encodeURIComponent(passageId)}`,
+    { signal, cache: "no-store" }
+  );
+  if (!response.ok) throw new Error("Could not load this PDF passage.");
+  return PdfPassageSchema.parse(await response.json());
+}
+
 const MeResponseSchema = z.object({
   email: z.string().email(),
   name: z.string().nullable(),

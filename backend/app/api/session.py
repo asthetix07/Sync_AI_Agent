@@ -6,6 +6,7 @@ User isolation: All operations are scoped by user_id from JWT.
 Each user can only see, read, and delete their own sessions.
 """
 
+import asyncio
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -14,6 +15,7 @@ from app.core.dependencies import get_current_user
 from app.core.rate_limit import limiter
 from app.db.postgres import (
     get_user_sessions,
+    get_pdf_passage,
     verify_session_owner,
     delete_session_record,
     delete_session_all_tables,
@@ -40,6 +42,22 @@ def _validate_session_uuid(session_id: str) -> None:
 class MessageOut(BaseModel):
     role: str
     content: str
+
+
+class PdfPassage(BaseModel):
+    filename: str
+    page: int | None
+    excerpt: str
+
+
+@router.get("/sessions/{session_id}/citations/{passage_id}", response_model=PdfPassage)
+@limiter.limit("60/minute")
+async def read_citation(request: Request, session_id: str, passage_id: UUID, user: dict = Depends(get_current_user)):
+    _validate_session_uuid(session_id)
+    passage = await asyncio.to_thread(get_pdf_passage, session_id, passage_id, user["sub"])
+    if passage is None:
+        raise HTTPException(status_code=404, detail="PDF passage unavailable")
+    return passage
 
 
 class SessionHistoryResponse(BaseModel):

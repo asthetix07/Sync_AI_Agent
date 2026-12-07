@@ -475,6 +475,8 @@ const [settingsOpen, setSettingsOpen] = useState(false);
           <HomeView onSend={handleSendMessage} onUploadPdf={handleUploadPdf} isLoggedIn={isLoggedIn} />
         ) : (
           <ChatView
+            key={currentSessionId}
+            sessionId={currentSessionId}
             messages={currentSession?.messages || []}
             isLoading={isLoading}
             onSend={handleSendMessage}

@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
           // Controls what browser features this site can use
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
+            value: "camera=(), microphone=(self), geolocation=()",
           },
 
           // Content Security Policy — controls allowed resource origins

@@ -9,7 +9,8 @@ bind_tools([...]) so the LLM can invoke them through native tool-calling.
 Key rotation: each tool reads the current key from the KeyPool at call time.
 """
 
-import os
+from dataclasses import dataclass
+from urllib.parse import urlsplit
 from typing import Optional
 
 import httpx
@@ -21,106 +22,60 @@ from app.utils.logger import logger
 
 # ── Web Search Execution (Serper API with key rotation & custom payload) ──
 
-def _execute_web_search(query: str) -> Optional[str]:
-    """
-    Execute a web search using Serper API with key rotation and custom payload.
+@dataclass(frozen=True)
+class WebSource:
+    title: str
+    snippet: str
+    url: str
 
-    Payload includes:
-      - q: query string
-      - gl: "in"
-      - type: "news"
-      - num: 10
-      - page: 1
-      - allowSuggested: True
-      - engine: "google"
 
-    Args:
-        query: The search query.
-
-    Returns:
-        Formatted search results string, or None if failed.
-    """
+def search_web_sources(query: str, *, news_first: bool = False) -> list[WebSource]:
+    """Fetch snippets and their original URLs; document comparisons use organic search."""
+    endpoints = [("news", "news"), ("search", "organic")] if news_first else [("search", "organic")]
+    limit = 10 if news_first else 5
     try:
-        api_key = serper_key_pool.get_key()
-    except Exception as e:
-        logger.warning(f"Serper API key unavailable for web search: {e}")
-        return None
-
-    headers = {
-        "X-API-KEY": api_key,
-        "Content-Type": "application/json",
-    }
-    payload = {
-        "q": query,
-        "gl": "in",
-        "type": "news",
-        "num": 10,
-        "page": 1,
-        "allowSuggested": True,
-        "engine": "google",
-    }
-
-    try:
+        headers = {"X-API-KEY": serper_key_pool.get_key()}
         with httpx.Client(timeout=10.0) as client:
-            # Query Serper news endpoint with the specified payload
-            response = client.post(
-                "https://google.serper.dev/news",
-                headers=headers,
-                json=payload,
-            )
-            response.raise_for_status()
-            data = response.json()
-
-            news_items = data.get("news", [])
-            lines = []
-
-            if news_items:
-                for item in news_items:
-                    title = item.get("title", "").strip()
-                    source = item.get("source", "").strip()
-                    date = item.get("date", "").strip()
-                    snippet = item.get("snippet", "").strip()
-                    link = item.get("link", "").strip()
-
-                    src_date = f"{source}, {date}" if source and date else (source or date)
-                    entry = f"- **{title}** ({src_date})" if src_date else f"- **{title}**"
-                    if snippet:
-                        entry += f": {snippet}"
-                    if link:
-                        entry += f"\n  Source URL: {link}"
-                    lines.append(entry)
-
-            # If no news items returned, fallback to standard organic search
-            if not lines:
-                search_payload = dict(payload)
-                search_payload["type"] = "search"
-                search_resp = client.post(
-                    "https://google.serper.dev/search",
-                    headers=headers,
-                    json=search_payload,
+            for endpoint, field in endpoints:
+                response = client.post(
+                    f"https://google.serper.dev/{endpoint}", headers=headers,
+                    json={"q": query, "gl": "in", "num": limit, "page": 1, "type": endpoint},
                 )
-                if search_resp.is_success:
-                    search_data = search_resp.json()
-                    for item in search_data.get("organic", [])[:10]:
-                        title = item.get("title", "").strip()
-                        snippet = item.get("snippet", "").strip()
-                        link = item.get("link", "").strip()
-                        entry = f"- **{title}**: {snippet}"
-                        if link:
-                            entry += f"\n  Source URL: {link}"
-                        lines.append(entry)
+                response.raise_for_status()
+                sources = []
+                seen = set()
+                for item in response.json().get(field, [])[:limit]:
+                    url = (item.get("link") or "").strip()
+                    snippet = (item.get("snippet") or "").strip()
+                    title = (item.get("title") or "").strip()
+                    if not (title or snippet) or url in seen:
+                        continue
+                    try:
+                        parsed = urlsplit(url)
+                        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+                            continue
+                    except ValueError:
+                        continue
+                    if any(c.isspace() or c in "<>\\\\" for c in url):
+                        continue
+                    seen.add(url)
+                    attribution = ", ".join(filter(None, [item.get("source"), item.get("date")]))
+                    if attribution:
+                        title += f" ({attribution})"
+                    sources.append(WebSource(title[:300], snippet[:1000], url))
+                if sources:
+                    return sources
+    except Exception as exc:
+        logger.warning(f"Web search unavailable: {type(exc).__name__}")
+    return []
 
-            if lines:
-                formatted_text = "\n".join(lines)
-                logger.info(f"Web search completed: {len(formatted_text)} chars ({len(lines)} items)")
-                return f"[Web Search Results for: {query}]:\n{formatted_text}"
-            else:
-                logger.warning(f"Web search returned no results for query: {query}")
-                return None
 
-    except Exception as e:
-        logger.error(f"Web search failed: {e}")
+def _execute_web_search(query: str) -> Optional[str]:
+    sources = search_web_sources(query, news_first=True)
+    if not sources:
         return None
+    lines = [f"- **{s.title}**: {s.snippet}\n  Source URL: {s.url}" for s in sources]
+    return f"[Web Search Results for: {query}]:\n" + "\n".join(lines)
 
 
 # ── Web Search Tool (Serper / Google Search) ──────────────────────────

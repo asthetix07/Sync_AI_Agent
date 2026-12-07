@@ -28,7 +28,9 @@ API Key Rotation:
 """
 
 import asyncio
+import json
 import re
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import AsyncGenerator, Optional
 
@@ -38,6 +40,7 @@ from langchain_core.output_parsers import StrOutputParser
 
 from app.core.tools import (
     _execute_web_search,
+    search_web_sources,
     google_search,
     get_word_count,
     TOOLS_BY_NAME,
@@ -105,45 +108,78 @@ def _get_rag_llm(provider: Optional[str] = None):
 
 # ── Query Rewriting for Retrieval ─────────────────────────────────────
 
+@dataclass(frozen=True)
+class DocumentSearchPlan:
+    document_query: str
+    web_query: str | None = None
+    web_unavailable: bool = False
+
+
+_DOCUMENT_ONLY = re.compile(
+    r"\b(?:only|solely|exclusively)\s+(?:use\s+|from\s+|on\s+|in\s+)?(?:the\s+|my\s+|uploaded\s+)*(?:pdfs?|documents?|files?)\b"
+    r"|\b(?:pdfs?|documents?|files?)[ -]only\b"
+    r"|\b(?:no|without|avoid|skip|do not|don't|never)\s+(?:using\s+|use\s+|searching\s+|search\s+|the\s+)*(?:web|internet|online|external)\b",
+    re.I,
+)
+_EXTERNAL_REQUEST = re.compile(
+    r"\b(?:search (?:the )?(?:web|internet)|(?:check|look up|verify) online|"
+    r"web (?:search|results|sources)|external sources|current (?:guidance|guidelines|regulations|standards)|"
+    r"(?:still|currently) (?:accurate|valid|up.to.date))\b", re.I,
+)
+
 _QUERY_REWRITE_PROMPT = ChatPromptTemplate.from_messages([
-    (
-        "system",
-        "You are a query rewriter for a RAG system. Given the user's question "
-        "and the conversation history, rewrite it into a standalone, self-contained "
-        "search query optimized for vector retrieval. Resolve pronouns and references "
-        "(e.g., 'it', 'that', 'this') using the conversation context.\n\n"
-        "Return ONLY the rewritten query, no explanation, no quotes."
-    ),
+    ("system",
+     "Plan retrieval for a user with uploaded PDFs. Resolve references using the conversation. "
+     "Return only JSON with document_query (standalone PDF search terms) and web_query "
+     "(a short public search query or null). Use web_query when external evidence is needed, "
+     "including comparisons with public guidance, fact checking, or changes since publication. "
+     "A date or the word 'current' within a question about what the PDF says does not itself "
+     "require the web. Honor document-only requests. Keep private names, filenames, excerpts and "
+     "internal identifiers out of the public query. If no useful public query is possible use null."),
     MessagesPlaceholder(variable_name="history"),
     ("human", "{question}"),
 ])
 
 
-def _rewrite_query_for_retrieval(
-    question: str,
-    history: list,
-    provider: Optional[str] = None,
-) -> str:
-    """
-    Rewrite the user's question into a standalone retrieval query using
-    conversation context. Falls back to the original question on error.
-    """
+def _plan_document_search(question: str, history: list, provider: Optional[str] = None) -> DocumentSearchPlan:
+    """Use the existing rewrite call to plan both searches."""
+    only_pdf = _DOCUMENT_ONLY.search(question)
     try:
-        llm = _get_chat_llm(provider=provider, temperature=0)
-        chain = _QUERY_REWRITE_PROMPT | llm | StrOutputParser()
-        rewritten = chain.invoke({
-            "history": history,
-            "question": question,
-        })
-        # Clean up any extra whitespace/quotes
-        rewritten = rewritten.strip().strip('"').strip("'")
-        if not rewritten:
-            return question
-        logger.info(f"Query rewritten: '{question}' → '{rewritten}'")
-        return rewritten
-    except Exception as e:
-        logger.warning(f"Query rewriting failed ({e}) — using original query")
-        return question
+        chain = _QUERY_REWRITE_PROMPT | _get_chat_llm(provider=provider, temperature=0) | StrOutputParser()
+        raw = chain.invoke({"history": history, "question": question}).strip()
+        raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.I)
+        plan = json.loads(raw)
+        doc_query = plan["document_query"]
+        web_query = plan["web_query"]
+        if not isinstance(doc_query, str) or not doc_query.strip():
+            raise ValueError("missing document query")
+        if web_query is not None and not isinstance(web_query, str):
+            raise ValueError("invalid web query")
+        public_query = (web_query or "").strip()[:300] if not only_pdf else ""
+        return DocumentSearchPlan(doc_query.strip(), public_query or None)
+    except Exception as exc:
+        logger.warning(f"Document search planner unavailable: {type(exc).__name__}")
+        # Never substitute a private document question for a failed public-query rewrite.
+        requested_web = not only_pdf and bool(_EXTERNAL_REQUEST.search(question))
+        return DocumentSearchPlan(question, web_unavailable=bool(requested_web))
+
+
+def _document_evidence(session_id: str, question: str, history: list, provider: Optional[str]):
+    if not session_has_documents(session_id):
+        return None
+    plan = _plan_document_search(question, history, provider)
+    docs = get_rag_docs(session_id, plan.document_query)
+    sources = None
+    if plan.web_query:
+        sources = search_web_sources(plan.web_query)
+    elif plan.web_unavailable:
+        sources = []
+    if not docs and sources is None and not _DOCUMENT_ONLY.search(question):
+        return None  # Retain ordinary intent routing when retrieval returns nothing.
+    return docs, sources
+
+
+_NO_PASSAGES = "I couldn’t retrieve a passage from your PDFs for this question. Try naming a section or rephrasing the question."
 
 
 # ── System Prompt (with date awareness) ───────────────────────────────
@@ -222,21 +258,14 @@ def _chat_sync(
     trimmed_history = _trim_history(full_history, settings.history_window)
 
     # ── Step 2 & 3: Try RAG only if session has uploaded documents ──
-    if session_has_documents(session_id):
-        retrieval_query = _rewrite_query_for_retrieval(
-            user_message, trimmed_history, provider=provider
-        )
-        rag_response = rag_chat(
-            session_id,
-            retrieval_query,
-            trimmed_history,
-            provider=provider,
-        )
-        if rag_response:
-            memory.add_user_message(session_id, user_message)
-            memory.add_ai_message(session_id, rag_response)
-            logger.info("Responded via RAG pipeline (1 LLM call)")
-            return rag_response
+    evidence = _document_evidence(session_id, user_message, trimmed_history, provider)
+    if evidence is not None:
+        docs, sources = evidence
+        rag_response = rag_chat(session_id, user_message, trimmed_history, provider, docs=docs, web_sources=sources)
+        answer = rag_response or _NO_PASSAGES
+        memory.add_user_message(session_id, user_message)
+        memory.add_ai_message(session_id, answer)
+        return answer
 
     # ── Step 4a: Smart intent classification ──────────────
     classifier_llm = _get_classifier_llm()
@@ -320,16 +349,7 @@ async def chat_stream(
     trimmed_history = _trim_history(full_history, settings.history_window)
 
     # ── Step 2 & 3: Try RAG only if session has uploaded documents ─────
-    docs = []
-    retrieval_query = user_message
-    if await asyncio.to_thread(session_has_documents, session_id):
-        retrieval_query = await asyncio.to_thread(
-            _rewrite_query_for_retrieval,
-            user_message,
-            trimmed_history,
-            provider,
-        )
-        docs = await asyncio.to_thread(get_rag_docs, session_id, retrieval_query)
+    evidence = await asyncio.to_thread(_document_evidence, session_id, user_message, trimmed_history, provider)
 
     # Save the user message to memory immediately (runs in thread)
     await asyncio.to_thread(memory.add_user_message, session_id, user_message)
@@ -337,16 +357,17 @@ async def chat_stream(
     full_response = ""
 
     try:
-        if docs:
-            logger.info("Responded and streaming via RAG pipeline")
-            async for chunk in rag_chat_stream(
-                retrieval_query,
-                trimmed_history,
-                docs,
-                provider=provider,
-            ):
-                full_response += chunk
-                yield chunk
+        if evidence is not None:
+            docs, sources = evidence
+            if not docs and sources is None:
+                full_response = _NO_PASSAGES
+                yield full_response
+            else:
+                async for chunk in rag_chat_stream(
+                    user_message, trimmed_history, docs, provider=provider, web_sources=sources
+                ):
+                    full_response += chunk
+                    yield chunk
         else:
             # ── Step 4: Smart intent routing ────────────────────
             classifier_llm = _get_classifier_llm()

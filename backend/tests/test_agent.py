@@ -11,7 +11,8 @@ from app.core.agent import (
     _get_chat_llm,
     _get_classifier_llm,
     _get_rag_llm,
-    _rewrite_query_for_retrieval,
+    _plan_document_search,
+    DocumentSearchPlan,
     _build_system_prompt,
     _trim_history,
 )
@@ -95,10 +96,10 @@ def test_trim_history_drops_leading_ai():
 
 
 def test_rewrite_query_falls_back_on_error():
-    """_rewrite_query_for_retrieval should fall back to original query on error."""
+    """A failed rewrite preserves the original PDF query."""
     with patch("app.core.agent._get_chat_llm", side_effect=Exception("LLM down")):
-        result = _rewrite_query_for_retrieval("what is the weather?", [])
-        assert result == "what is the weather?"
+        result = _plan_document_search("what is the weather?", [])
+        assert result == DocumentSearchPlan("what is the weather?")
 
 
 def test_memory_add_and_get():

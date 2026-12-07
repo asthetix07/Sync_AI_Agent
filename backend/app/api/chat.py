@@ -6,7 +6,9 @@ Registers session ownership for user isolation.
 Passes provider/model selection from the request to the agent.
 """
 
-from fastapi import APIRouter, Depends, Request
+import asyncio
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse, JSONResponse
 from app.models.chat import ChatRequest
 from app.core.agent import chat_stream
@@ -43,7 +45,9 @@ async def chat_endpoint(
 
     # Register this session as belonging to this user (idempotent)
     try:
-        register_session_owner(body.session_id, user_id)
+        await asyncio.to_thread(register_session_owner, body.session_id, user_id)
+    except PermissionError:
+        raise HTTPException(status_code=403, detail="You do not have access to this session")
     except Exception as e:
         logger.error(f"Failed to register session owner: {e}")
         return JSONResponse(
