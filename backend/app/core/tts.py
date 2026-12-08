@@ -15,7 +15,7 @@ from typing import Final
 import httpx
 
 from app.config import settings
-from app.core.key_pool import KeyPool
+from app.core.key_pool import KeyPool, openrouter_key_pool
 from app.utils.logger import logger
 
 OPENROUTER_TTS_URL: Final[str] = "https://openrouter.ai/api/v1/audio/speech"
@@ -40,16 +40,8 @@ VOICE_OPTIONS: Final[list[dict[str, str]]] = [
     {"id": voice, "label": voice.capitalize()} for voice in SUPPORTED_VOICES
 ]
 
-_tts_key_pool: KeyPool | None = None
-
-
 def _get_tts_key_pool() -> KeyPool:
-    global _tts_key_pool
-    if _tts_key_pool is None:
-        _tts_key_pool = KeyPool.from_csv(
-            settings.get_openrouter_keys(), name="openrouter-tts"
-        )
-    return _tts_key_pool
+    return openrouter_key_pool
 
 
 class TTSServiceError(Exception):

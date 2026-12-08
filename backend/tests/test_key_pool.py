@@ -81,3 +81,85 @@ def test_key_pool_count():
     """KeyPool.count should return the number of keys."""
     pool = KeyPool(["a", "b", "c"], name="count-test")
     assert pool.count == 3
+
+
+def test_chat_openrouter_honors_supplied_key_and_rotates_shared_pool(monkeypatch):
+    """ChatOpenRouter uses caller key when given, else draws from openrouter_key_pool."""
+    from app.core import openrouter as openrouter_mod
+
+    shared_pool = KeyPool(["or-1", "or-2"], name="openrouter-test")
+    monkeypatch.setattr(openrouter_mod, "openrouter_key_pool", shared_pool)
+
+    explicit = openrouter_mod.ChatOpenRouter(api_key="caller-key")
+    assert explicit._headers()["Authorization"] == "Bearer caller-key"
+    assert explicit._headers()["Authorization"] == "Bearer caller-key"
+
+    client_a = openrouter_mod.ChatOpenRouter()
+    client_b = openrouter_mod.ChatOpenRouter()
+    assert client_a._headers()["Authorization"] == "Bearer or-1"
+    assert client_b._headers()["Authorization"] == "Bearer or-2"
+    assert client_a._headers()["Authorization"] == "Bearer or-1"
+
+
+def test_serper_search_honors_supplied_key_and_rotates_shared_pool(monkeypatch):
+    """search_web_sources uses caller key when given, else draws from serper_key_pool."""
+    from unittest.mock import MagicMock
+    from app.core import tools as tools_mod
+
+    shared_pool = KeyPool(["serp-1", "serp-2"], name="serper-test")
+    monkeypatch.setattr(tools_mod, "serper_key_pool", shared_pool)
+
+    seen_keys = []
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, headers=None, json=None):
+            seen_keys.append(headers["X-API-KEY"])
+            resp = MagicMock()
+            resp.raise_for_status = MagicMock()
+            resp.json.return_value = {"organic": [{"title": "T", "snippet": "S", "link": "https://example.com"}]}
+            return resp
+
+    monkeypatch.setattr(tools_mod.httpx, "Client", FakeClient)
+
+    tools_mod.search_web_sources("q1", api_key="caller-serp")
+    tools_mod.search_web_sources("q2")
+    tools_mod.search_web_sources("q3")
+
+    assert seen_keys == ["caller-serp", "serp-1", "serp-2"]
+
+
+def test_gemini_embed_honors_supplied_key_and_rotates_shared_pool(monkeypatch):
+    """PgVectorStore._batch_embed uses caller key when given, else draws from gemini_key_pool."""
+    from unittest.mock import MagicMock
+    from app.db import pgvector_store as pg_mod
+
+    shared_pool = KeyPool(["gem-1", "gem-2"], name="gemini-test")
+    monkeypatch.setattr(pg_mod, "gemini_key_pool", shared_pool)
+    monkeypatch.setattr(pg_mod, "_DETECTED_DIMENSION", 3)
+
+    seen_keys = []
+
+    def fake_post(url, params=None, json=None, timeout=None):
+        seen_keys.append(params["key"])
+        resp = MagicMock()
+        resp.raise_for_status = MagicMock()
+        resp.json.return_value = {"embeddings": [{"values": [0.1, 0.2, 0.3]}]}
+        return resp
+
+    monkeypatch.setattr(pg_mod.httpx, "post", fake_post)
+
+    store = pg_mod.PgVectorStore()
+    store._batch_embed(["hello"], api_key="caller-gem")
+    store._batch_embed(["world"])
+    store._batch_embed(["again"])
+
+    assert seen_keys == ["caller-gem", "gem-1", "gem-2"]

@@ -29,12 +29,17 @@ class WebSource:
     url: str
 
 
-def search_web_sources(query: str, *, news_first: bool = False) -> list[WebSource]:
+def search_web_sources(
+    query: str,
+    *,
+    news_first: bool = False,
+    api_key: Optional[str] = None,
+) -> list[WebSource]:
     """Fetch snippets and their original URLs; document comparisons use organic search."""
     endpoints = [("news", "news"), ("search", "organic")] if news_first else [("search", "organic")]
     limit = 10 if news_first else 5
     try:
-        headers = {"X-API-KEY": serper_key_pool.get_key()}
+        headers = {"X-API-KEY": api_key or serper_key_pool.get_key()}
         with httpx.Client(timeout=10.0) as client:
             for endpoint, field in endpoints:
                 response = client.post(

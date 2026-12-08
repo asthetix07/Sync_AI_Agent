@@ -1,0 +1,1700 @@
+<!doctype html><meta charset="utf-8"><title>React PDF retrieval and citation evaluation</title><style>body{max-width:880px;margin:3rem auto;padding:0 1.25rem;color:#192636;font:16px/1.55 system-ui}h1,h2,h3{line-height:1.25}h2{font-size:1.15rem}h3{font-size:.95rem}article{border-top:1px solid #c7d3de;padding:1rem 0}pre{font:14px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f4f6;padding:.8rem}summary{cursor:pointer;color:#285675}li{margin:.3rem 0}</style><h1>React PDF retrieval and citation evaluation</h1><p>8 December 2026 · 48 pages · 67 chunks · 36 questions</p><p>Dedicated database session with actual Gemini vectors and the configured hybrid retrieval and rerank path. Each standalone question was submitted directly to get_rag_docs and rag_chat with empty history. PDF only. Query rewriting, routing, HTTP upload and frontend rendering are outside the measured path. The application upload failed the live NOT NULL constraint on document_chunk_id; ingestion was completed with linked document, chunk and embedding records in one transaction.</p><ul><li>Reference page ranked first for 30/30 single-page text questions.</li><li>All expected pages appeared in the top four for 33/33 answerable questions, including screenshot and multi-page cases.</li><li>Fully supported: 28</li><li>Partly supported: 4</li><li>Correct abstention: 2</li><li>Evidence missing: 0</li><li>Provider error: 2</li><li>link_definitions: 49</li><li>Across the 120 slots for the first 30 questions, 35 were from the designated reference page and 27 were from contents pages 2–6. Other pages can also contain relevant material.</li></ul><p>Inspect <a href="#q20">the dynamic-import citation</a>, <a href="#q33">the screenshot-only example</a>, and <a href="#q35">the two-page fragment and portal answer</a>.</p><p>This single-document benchmark uses 30 direct text questions, two multi-page questions, one screenshot question, and three absent-fact controls. The results measure this run. They do not estimate quality on arbitrary uploads.</p><p>Support grades reflect a manual review of each material answer against the passages it cites. Reasonable paraphrases count as supported. An uncited detail can make an otherwise correct answer partial. Reference counts include footer links on abstentions. Page numbers are one-based.</p><article id="q1"><h2>1. Who created React, where did he work, and when was it open-sourced?</h2><p><strong>Fully supported</strong> · Expected pages 7 · Retrieved 7, 7, 8, 2 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>React was created by Jordan Walke, a software engineer at Facebook, and it was open-sourced in 2013 [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 7 · 2ad7dedd-a1af-4b00-a61e-ece3e681dab4</summary><pre>In simple words:
+React helps you build websites that are fast, easy to manage, and don’t
+reload every time something changes.
+1.2 History and Features
+Created by: Jordan Walke, a software engineer at Facebook
+Released in: 2013 (open-sourced)
+Used by: Facebook, Instagram, Netflix, WhatsApp Web, etc.
+Key Features:
+Component-based: You build UI in small pieces called components.
+Reusable: One component can be used in many places.</pre></details><details><summary>S2 · page 7 · e8e11a41-e602-438b-9190-1437c42042b4</summary><pre>1. INTRODUCTION TO REACT
+1.1 What is React?
+React is a JavaScript library used to build user interfaces (UIs). That means
+it helps you create the parts of a website that users can see and interact
+with.
+React is especially good for building single-page applications (SPAs) —
+websites that update the content without reloading the entire page. For
+example, when you scroll Instagram, the page doesn’t reload, but new
+content appears — that’s similar to how React works.
+In simple words:</pre></details><details><summary>S3 · page 8 · fd676d67-9354-4326-a559-828f942688c9</summary><pre>1. INTRODUCTION TO REACT
+1.4 React vs Vanilla JS vs Other Frameworks
+Conclusion: React offers a balanced approach — faster than plain
+JavaScript and easier to learn than some heavy frameworks like Angular.
+Speed
+Feature
+Structure
+Reusability
+DOM Updates
+Learning Curve
+High
+React
+Very fast
+Virtual DOM
+Easy to Medium
+Component-based
+Low
+Easy
+Medium
+Vanilla JS
+No structure
+Full page reload
+Fast
+High
+Medium to Hard
+Component-based
+Virtual DOM or optimized updates</pre></details><details><summary>S4 · page 2 · 314f3794-a0bb-486d-8435-e75d5a64acc1</summary><pre>1. Introduction to React
+What is React?
+History and Features
+Virtual DOM Explained
+React vs Vanilla JS vs Other Frameworks
+2. Environment Setup
+Installing Node.js and npm
+Create React App (CRA)
+Project Structure
+Using Vite for Faster Setup
+3. JSX Basics
+What is JSX?
+JSX Syntax Rules
+Embedding Expressions
+JSX Best Practices
+4. Components
+Functional Components
+Class Components
+Component Naming and Structure
+Props in Components
+Props Destructuring
+Children Props
+5. State Management
+useState Hook</pre></details></article><article id="q2"><h2>2. Which file is the app entry point and which file contains the main component in the CRA example?</h2><p><strong>Fully supported</strong> · Expected pages 9 · Retrieved 9, 38, 2, 34 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>The app entry point is **src/index.js** (described as the starting point of your React app), and the main component is **src/App.js** [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 9 · 050d67a1-f085-4b00-ae2a-faa4473f6f11</summary><pre>2. ENVIRONMENT SETUP
+public/index.html: Main HTML file
+src/index.js: Starting point of your React app
+src/App.js: Main component
+“npx” runs a command without installing it globally.
+“create-react-app” sets up everything for you.
+“npm” start runs your app in the browser.
+2.3 Project Structure
+When you create a React app, you’ll see a folder like this:
+2.1 Installing Node.js and npm
+React apps need Node.js and npm (Node Package Manager) to work.
+Steps:
+1.Go to https://nodejs.org</pre></details><details><summary>S2 · page 38 · 8ea77a02-2ac4-414c-9c29-5f199d2c3484</summary><pre>component.
+jsx</pre></details><details><summary>S3 · page 2 · 314f3794-a0bb-486d-8435-e75d5a64acc1</summary><pre>1. Introduction to React
+What is React?
+History and Features
+Virtual DOM Explained
+React vs Vanilla JS vs Other Frameworks
+2. Environment Setup
+Installing Node.js and npm
+Create React App (CRA)
+Project Structure
+Using Vite for Faster Setup
+3. JSX Basics
+What is JSX?
+JSX Syntax Rules
+Embedding Expressions
+JSX Best Practices
+4. Components
+Functional Components
+Class Components
+Component Naming and Structure
+Props in Components
+Props Destructuring
+Children Props
+5. State Management
+useState Hook</pre></details><details><summary>S4 · page 34 · 365c2f89-8cc1-498a-8692-0a8c363dbd6e</summary><pre>Step 1: Add a new HTML element in index.html
+Open your public/index.html file and add a new &lt;div&gt; for the portal:
+jsx
+20.1 What is a Portal?
+Normally, in React, all components render inside a single root element —
+like this:
+jsx</pre></details></article><article id="q3"><h2>3. Why does the guide suggest Vite when starting a project?</h2><p><strong>Fully supported</strong> · Expected pages 10 · Retrieved 10, 2, 7, 6 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>The guide suggests Vite because it is a modern build tool that is faster than Create React App (CRA), starts faster, and is better suited for modern projects [S1]. It is also presented as an option for faster project setup [S2].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 10 · cf13b6c9-926b-46a4-b1dd-6a2cb02da4a5</summary><pre>2. ENVIRONMENT SETUP
+2.4 Using Vite for Faster Setup
+Vite is a modern build tool that’s faster than CRA.
+To create a Vite project:
+Vite starts faster and is better for modern projects.
+perl</pre></details><details><summary>S2 · page 2 · 314f3794-a0bb-486d-8435-e75d5a64acc1</summary><pre>1. Introduction to React
+What is React?
+History and Features
+Virtual DOM Explained
+React vs Vanilla JS vs Other Frameworks
+2. Environment Setup
+Installing Node.js and npm
+Create React App (CRA)
+Project Structure
+Using Vite for Faster Setup
+3. JSX Basics
+What is JSX?
+JSX Syntax Rules
+Embedding Expressions
+JSX Best Practices
+4. Components
+Functional Components
+Class Components
+Component Naming and Structure
+Props in Components
+Props Destructuring
+Children Props
+5. State Management
+useState Hook</pre></details><details><summary>S3 · page 7 · e8e11a41-e602-438b-9190-1437c42042b4</summary><pre>1. INTRODUCTION TO REACT
+1.1 What is React?
+React is a JavaScript library used to build user interfaces (UIs). That means
+it helps you create the parts of a website that users can see and interact
+with.
+React is especially good for building single-page applications (SPAs) —
+websites that update the content without reloading the entire page. For
+example, when you scroll Instagram, the page doesn’t reload, but new
+content appears — that’s similar to how React works.
+In simple words:</pre></details><details><summary>S4 · page 6 · f40b2907-14c5-4095-ae98-d90c35d22272</summary><pre>27. Best Practices &amp; Optimization
+Component Reusability
+Code Splitting
+Avoiding Unnecessary Renders
+Memoization
+Folder Structure Recommendations
+28. React with TypeScript (Bonus)
+Why Use TypeScript?
+Typing Props and State
+Typing useState, useEffect, etc.
+Interfaces and Types
+29. Popular UI Libraries for React
+Material UI (MUI)
+Ant Design
+Chakra UI
+Tailwind CSS
+ShadCN/UI
+30. Mini Projects (Bonus Section)
+Common Beginner Mistakes in React
+Practice Tasks for Beginners
+TABLE OF CONTENTS</pre></details></article><article id="q4"><h2>4. How are JavaScript expressions embedded in JSX?</h2><p><strong>Fully supported</strong> · Expected pages 11 · Retrieved 11, 18, 13, 12 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>JavaScript expressions are embedded in JSX using curly braces `{ }` [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 11 · bfca8c59-a525-4cf5-a649-eee6152aa795</summary><pre>3. JSX BASICS
+3.3 Embedding Expressions
+You can write JavaScript inside JSX using { }.
+Example:
+This looks like HTML, but it&#x27;s actually JavaScript code.
+3.2 JSX Syntax Rules
+Return only one parent element.
+Use camelCase for attributes like className, onClick:
+3.1 What is JSX?
+JSX stands for JavaScript XML. It lets you write HTML-like code inside
+JavaScript.
+Example:
+3.4 JSX Best Practices
+Use meaningful names for variables and components.
+Keep JSX clean and readable.</pre></details><details><summary>S2 · page 18 · 8c842584-1d7a-4465-bcd8-e697ebf56262</summary><pre>7. CONDITIONAL RENDERING
+7.2 Ternary Operators
+Short way to write if/else inside JSX:
+jsx
+If cart.length is 0, it won’t show anything.
+7.4 Switch Statements
+For multiple conditions, you can use switch.
+jsx
+7.1 if/else Statements
+You can use normal if/else logic before the return.
+jsx
+7.3 Logical &amp;&amp; Operator
+Use &amp;&amp; when you want to render something only if a condition is true.
+jsx</pre></details><details><summary>S3 · page 13 · 6bf6eac0-d64b-4811-9f54-38cf52643dba</summary><pre>4. COMPONENTS
+4.6 Children Props
+Props can also include inner HTML using props.children.
+jsx</pre></details><details><summary>S4 · page 12 · bb09a563-59cb-4186-8558-2041a310f7bb</summary><pre>4. COMPONENTS
+Used like:
+jsx
+4.5 Props Destructuring
+Instead of props.name, you can do:
+jsx
+4.2 Class Components
+Another way using ES6 class (older way).
+jsx
+4.3 Component Naming and Structure
+Always start component names with Capital letters.
+Each component should be in its own file.
+jsx
+4.1 Functional Components
+A simple way to create a component using a function.
+jsx
+4.4 Props in Components
+Props (short for properties) are used to pass data from one component to
+another.
+jsx</pre></details></article><article id="q5"><h2>5. What naming and file organization conventions are given for components?</h2><p><strong>Fully supported</strong> · Expected pages 12 · Retrieved 12, 45, 38, 2 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>Based on the provided document, the naming and file organization conventions for components are:
+
+- **Component names**: Always start component names with capital letters. [S1]
+- **File organization**: Each component should be in its own file. [S1]
+
+These conventions are listed under section 4.3 &quot;Component Naming and Structure&quot; in the React guide.</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 12 · bb09a563-59cb-4186-8558-2041a310f7bb</summary><pre>4. COMPONENTS
+Used like:
+jsx
+4.5 Props Destructuring
+Instead of props.name, you can do:
+jsx
+4.2 Class Components
+Another way using ES6 class (older way).
+jsx
+4.3 Component Naming and Structure
+Always start component names with Capital letters.
+Each component should be in its own file.
+jsx
+4.1 Functional Components
+A simple way to create a component using a function.
+jsx
+4.4 Props in Components
+Props (short for properties) are used to pass data from one component to
+another.
+jsx</pre></details><details><summary>S2 · page 45 · 0751adda-e109-4010-8a19-ac1c4d44c073</summary><pre>27.5 Folder Structure Recommendation
+css
+27.3 Avoiding Unnecessary Renders
+Use React.memo to prevent re-render when props haven’t changed.
+jsx
+27.1 Component Reusability
+Create reusable components like Button, Input, Card instead of repeating
+code.
+27.2 Code Splitting
+Use React.lazy() to load components only when needed.
+jsx
+27.4 Memoization
+Use useMemo or useCallback for expensive calculations or stable function
+references.
+jsx
+27. BEST PRACTICES &amp; OPTIMIZATION</pre></details><details><summary>S3 · page 38 · 8ea77a02-2ac4-414c-9c29-5f199d2c3484</summary><pre>component.
+jsx</pre></details><details><summary>S4 · page 2 · 314f3794-a0bb-486d-8435-e75d5a64acc1</summary><pre>1. Introduction to React
+What is React?
+History and Features
+Virtual DOM Explained
+React vs Vanilla JS vs Other Frameworks
+2. Environment Setup
+Installing Node.js and npm
+Create React App (CRA)
+Project Structure
+Using Vite for Faster Setup
+3. JSX Basics
+What is JSX?
+JSX Syntax Rules
+Embedding Expressions
+JSX Best Practices
+4. Components
+Functional Components
+Class Components
+Component Naming and Structure
+Props in Components
+Props Destructuring
+Children Props
+5. State Management
+useState Hook</pre></details></article><article id="q6"><h2>6. How can a component access markup nested between its opening and closing tags?</h2><p><strong>Fully supported</strong> · Expected pages 13 · Retrieved 13, 2, 38, 11 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>A component can access markup nested between its opening and closing tags through **props.children**, which allows props to include inner HTML/content passed between the tags [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 13 · 6bf6eac0-d64b-4811-9f54-38cf52643dba</summary><pre>4. COMPONENTS
+4.6 Children Props
+Props can also include inner HTML using props.children.
+jsx</pre></details><details><summary>S2 · page 2 · b45a396f-6576-4658-9791-1e90ed3f2a9a</summary><pre>Children Props
+5. State Management
+useState Hook
+setState in Class Components
+Lifting State Up
+Passing State as Props
+6. Event Handling
+Handling Events in React
+Event Binding
+Synthetic Events
+Prevent Default and Event Objects
+TABLE OF CONTENTS</pre></details><details><summary>S3 · page 38 · 8ea77a02-2ac4-414c-9c29-5f199d2c3484</summary><pre>component.
+jsx</pre></details><details><summary>S4 · page 11 · bfca8c59-a525-4cf5-a649-eee6152aa795</summary><pre>3. JSX BASICS
+3.3 Embedding Expressions
+You can write JavaScript inside JSX using { }.
+Example:
+This looks like HTML, but it&#x27;s actually JavaScript code.
+3.2 JSX Syntax Rules
+Return only one parent element.
+Use camelCase for attributes like className, onClick:
+3.1 What is JSX?
+JSX stands for JavaScript XML. It lets you write HTML-like code inside
+JavaScript.
+Example:
+3.4 JSX Best Practices
+Use meaningful names for variables and components.
+Keep JSX clean and readable.</pre></details></article><article id="q7"><h2>7. Two sibling components need to edit the same state. Where should it live?</h2><p><strong>Fully supported</strong> · Expected pages 14 · Retrieved 14, 26, 15, 2 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>The state should live in their **common parent component** — this is known as “lifting state up.” When two components need to share the same state, move the state to their common parent [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 14 · 08aeaa1a-a183-48ab-aea3-433620912dcc</summary><pre>5. STATE MANAGEMENT
+5.2 setState in Class Components
+In class components, we use this.state and this.setState().
+jsx
+5.3 Lifting State Up
+When two components need to share the same state, move the state to
+their common parent.
+jsx
+5.1 useState Hook
+For functional components, we use the useState hook to manage data.
+jsx</pre></details><details><summary>S2 · page 26 · c2358cac-3807-4e2b-9997-b1adc25bfc44</summary><pre>13. CONTEXT API
+13.2 Consuming Context
+jsx
+13.1 Creating and Providing Context
+jsx
+13.3 Updating Context
+Use useState and pass both value and function via value.
+13.4 Context vs Props
+Use props if data is used only by child.
+Use context when many components need the data.</pre></details><details><summary>S3 · page 15 · ea862886-aa3a-49ae-b001-90856b92676f</summary><pre>5. STATE MANAGEMENT
+5.4 Passing State as Props
+You can pass the current state value to another component using props.
+jsx</pre></details><details><summary>S4 · page 2 · b45a396f-6576-4658-9791-1e90ed3f2a9a</summary><pre>Children Props
+5. State Management
+useState Hook
+setState in Class Components
+Lifting State Up
+Passing State as Props
+6. Event Handling
+Handling Events in React
+Event Binding
+Synthetic Events
+Prevent Default and Event Objects
+TABLE OF CONTENTS</pre></details></article><article id="q8"><h2>8. Why does React wrap native browser events?</h2><p><strong>Fully supported</strong> · Expected pages 16 · Retrieved 16, 16, 7, 7 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>React wraps native browser events through its Synthetic Events system so that they work the same way across all browsers and behave consistently everywhere [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 16 · 22e1f8e1-bfad-49f8-b24d-a95b2549f9c3</summary><pre>6. EVENT HANDLING
+Note: We use camelCase like onClick instead of onclick.
+6.2 Event Binding
+In class components, we often need to bind the event handler to this.
+jsx
+In functional components, you don’t need binding.
+6.3 Synthetic Events
+React uses a system called Synthetic Events. It wraps browser events to
+work the same way across all browsers.
+It behaves like regular JavaScript events but works consistently
+everywhere.
+Example:
+jsx
+6.1 Handling Events in React</pre></details><details><summary>S2 · page 16 · 97d3a497-a856-455c-9789-cccdda441761</summary><pre>Example:
+jsx
+6.1 Handling Events in React
+In React, we can handle user actions like clicks, typing, or hovering using
+event handlers.
+Example: Button click
+jsx</pre></details><details><summary>S3 · page 7 · e8e11a41-e602-438b-9190-1437c42042b4</summary><pre>1. INTRODUCTION TO REACT
+1.1 What is React?
+React is a JavaScript library used to build user interfaces (UIs). That means
+it helps you create the parts of a website that users can see and interact
+with.
+React is especially good for building single-page applications (SPAs) —
+websites that update the content without reloading the entire page. For
+example, when you scroll Instagram, the page doesn’t reload, but new
+content appears — that’s similar to how React works.
+In simple words:</pre></details><details><summary>S4 · page 7 · 2ad7dedd-a1af-4b00-a61e-ece3e681dab4</summary><pre>In simple words:
+React helps you build websites that are fast, easy to manage, and don’t
+reload every time something changes.
+1.2 History and Features
+Created by: Jordan Walke, a software engineer at Facebook
+Released in: 2013 (open-sourced)
+Used by: Facebook, Instagram, Netflix, WhatsApp Web, etc.
+Key Features:
+Component-based: You build UI in small pieces called components.
+Reusable: One component can be used in many places.</pre></details></article><article id="q9"><h2>9. What call prevents a form submission from refreshing the page?</h2><p><strong>Fully supported</strong> · Expected pages 17 · Retrieved 17, 7, 21, 20 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>`event.preventDefault()` prevents a form submission from refreshing the page [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 17 · 765f1816-8cb0-467e-b7b3-842138642261</summary><pre>6. EVENT HANDLING
+6.4 Prevent Default and Event Objects
+If you want to stop the default action (like refreshing the page on form
+submit), use event.preventDefault().
+Example:
+jsx</pre></details><details><summary>S2 · page 7 · 0beab6b0-3f84-4f66-8c37-f9ab3037562f</summary><pre>This makes the website faster, because it doesn’t reload everything.</pre></details><details><summary>S3 · page 21 · 6644a64b-37ff-42e9-a679-7715330bdac9</summary><pre>9. FORMS IN REACT
+9.4 Form Validation Basics
+Before submitting, check if the inputs are correct.
+jsx</pre></details><details><summary>S4 · page 20 · c81dc53e-c669-4d2a-a6f5-ead511b9ccc2</summary><pre>Radio:
+Checkbox:
+Select dropdown:
+9.3 Form Submission
+jsx
+jsx
+jsx
+jsx
+9.2 Handling Inputs (text, checkbox, radio, select)
+Text:
+jsx
+9.1 Controlled vs Uncontrolled Components
+Controlled Component: React controls the input value using useState.
+Uncontrolled Component: DOM handles the input using a ref.
+Controlled example:
+jsx
+9. FORMS IN REACT</pre></details></article><article id="q10"><h2>10. What should I use as a list key when the data includes an ID, and why?</h2><p><strong>Fully supported</strong> · Expected pages 19 · Retrieved 19, 38, 3, 1 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>Use a unique ID if available, because each item in a list needs a unique key so React can track changes, and you shouldn&#x27;t always rely on the index [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 19 · 04a730a3-bea9-442e-bb44-30c139f88b6b</summary><pre>8. LISTS AND KEYS
+Use a unique ID if available (don’t always rely on index).
+8.3 Handling Empty Lists
+You can check if the list is empty before showing it.
+jsx
+8.2 Using key Props
+Each item in a list needs a unique key so React can track changes.
+jsx
+8.1 Rendering Lists with .map()
+When you want to show many items, use .map() to loop through them.
+jsx</pre></details><details><summary>S2 · page 38 · 8ea77a02-2ac4-414c-9c29-5f199d2c3484</summary><pre>component.
+jsx</pre></details><details><summary>S3 · page 3 · d5606a46-aa56-4cf4-9175-694b40acf36e</summary><pre>7. Conditional Rendering
+if/else Statements
+Ternary Operators
+Logical &amp;&amp; Operator
+Switch Statements
+8. Lists and Keys
+Rendering Lists with .map()
+Using key Props
+Handling Empty Lists
+9. Forms in React
+Controlled vs Uncontrolled Components
+Handling Inputs (text, checkbox, radio, select)
+Form Submission
+Form Validation Basics
+10. useEffect Hook
+Basic Usage of useEffect
+Dependency Array
+Cleanup Function
+Fetching Data on Mount
+11. Other React Hooks
+useRef
+useContext
+useReducer
+useMemo
+useCallback</pre></details><details><summary>S4 · page 1 · c9a28e61-59c1-432c-9d1a-d0dfae295292</summary><pre>React.JS
+CheatSheet</pre></details></article><article id="q11"><h2>11. Who owns the input value in controlled and uncontrolled components?</h2><p><strong>Fully supported</strong> · Expected pages 20 · Retrieved 20, 14, 38, 48 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>In a **controlled component**, React owns the input value, managing it via `useState`. In an **uncontrolled component**, the DOM owns the input value, accessed via a ref. [S1]</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 20 · c81dc53e-c669-4d2a-a6f5-ead511b9ccc2</summary><pre>Radio:
+Checkbox:
+Select dropdown:
+9.3 Form Submission
+jsx
+jsx
+jsx
+jsx
+9.2 Handling Inputs (text, checkbox, radio, select)
+Text:
+jsx
+9.1 Controlled vs Uncontrolled Components
+Controlled Component: React controls the input value using useState.
+Uncontrolled Component: DOM handles the input using a ref.
+Controlled example:
+jsx
+9. FORMS IN REACT</pre></details><details><summary>S2 · page 14 · 08aeaa1a-a183-48ab-aea3-433620912dcc</summary><pre>5. STATE MANAGEMENT
+5.2 setState in Class Components
+In class components, we use this.state and this.setState().
+jsx
+5.3 Lifting State Up
+When two components need to share the same state, move the state to
+their common parent.
+jsx
+5.1 useState Hook
+For functional components, we use the useState hook to manage data.
+jsx</pre></details><details><summary>S3 · page 38 · 8ea77a02-2ac4-414c-9c29-5f199d2c3484</summary><pre>component.
+jsx</pre></details><details><summary>S4 · page 48 · a6c23134-79a9-411e-bd7e-a0f1928408ae</summary><pre>Input handling, form validation
+useState, events
+JSX, select elements
+useEffect, setInterval, clearInterval
+API integration, conditional UI
+Correct Approach
+Always use setState() or
+setSomething()
+Use unique key props in
+.map()
+Include the correct
+dependencies or use [] for
+run-once
+Always call hooks at the top
+level of the component
+Use context or state where
+appropriate</pre></details></article><article id="q12"><h2>12. How does an empty effect dependency array differ from [name]?</h2><p><strong>Partly supported</strong> · Expected pages 22 · Retrieved 22, 48, 48, 3 · openrouter</p><p>Page 22 says that [name] runs when name changes. The answer adds that this effect runs on mount as well. That detail is not explicit in its cited passage.</p><h3>Answer as returned</h3><pre>An empty dependency array `[]` makes `useEffect` run only once after the component mounts, while `[name]` makes it run on mount and again whenever `name` changes [S1]. The empty array is the recommended pattern for run-once effects [S2].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 22 · b1c2675f-3a34-49da-82cf-f8ca21315a0f</summary><pre>10. USEEFFECT HOOK
+10.4 Fetching Data on Mount
+jsx
+It runs once after the component loads and gets the data.
+10.2 Dependency Array
+You can control when useEffect runs using dependencies.
+jsx
+10.1 Basic Usage of useEffect
+“useEffect” lets you run code after your component renders.
+Example:
+jsx
+Empty array []: run only once (like on mount)
+With [name]: run when name changes
+10.3 Cleanup Function
+If you want to clean up something (like removing a timer), return a
+function inside useEffect.
+jsx</pre></details><details><summary>S2 · page 48 · a6c23134-79a9-411e-bd7e-a0f1928408ae</summary><pre>Input handling, form validation
+useState, events
+JSX, select elements
+useEffect, setInterval, clearInterval
+API integration, conditional UI
+Correct Approach
+Always use setState() or
+setSomething()
+Use unique key props in
+.map()
+Include the correct
+dependencies or use [] for
+run-once
+Always call hooks at the top
+level of the component
+Use context or state where
+appropriate</pre></details><details><summary>S3 · page 48 · a2144f88-e28b-48c5-954d-307883c5e2a2</summary><pre>Toggle dark/light mode
+Joke fetcher app
+Basic login page
+Like button toggle
+Dropdown list
+Timer/Stopwatch
+Weather app
+Can lead to prop drilling
+Breaks the rules of hooks
+Missing dependency array can
+cause infinite loops
+Why It&#x27;s a Problem
+React won&#x27;t detect changes and
+re-render
+React has trouble tracking items
+Concepts Practiced
+useState, events
+Forms, controlled inputs
+.map(), JSX, keys
+useState, conditional rendering
+useEffect, fetch API
+Input handling, form validation
+useState, events</pre></details><details><summary>S4 · page 3 · d5606a46-aa56-4cf4-9175-694b40acf36e</summary><pre>7. Conditional Rendering
+if/else Statements
+Ternary Operators
+Logical &amp;&amp; Operator
+Switch Statements
+8. Lists and Keys
+Rendering Lists with .map()
+Using key Props
+Handling Empty Lists
+9. Forms in React
+Controlled vs Uncontrolled Components
+Handling Inputs (text, checkbox, radio, select)
+Form Submission
+Form Validation Basics
+10. useEffect Hook
+Basic Usage of useEffect
+Dependency Array
+Cleanup Function
+Fetching Data on Mount
+11. Other React Hooks
+useRef
+useContext
+useReducer
+useMemo
+useCallback</pre></details></article><article id="q13"><h2>13. How does useMemo differ from useCallback?</h2><p><strong>Fully supported</strong> · Expected pages 24 · Retrieved 24, 45, 3, 23 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>Based on the provided context:
+
+- **useMemo** stops a function from running again if its inputs (dependencies) haven’t changed — it memoizes the returned value/result of the function [S1].
+- **useCallback** stops a function from being re-created again and again — it memoizes the function reference itself [S1].
+
+Both are used for expensive calculations or stable function references as part of React memoization best practices [S2].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 24 · 12391dac-9a97-4413-ab2d-b8f73b64319d</summary><pre>11. OTHER REACT HOOKS
+11.6 Custom Hooks
+Your own reusable hook logic using other hooks.
+jsx
+11.5 useCallback
+Stops a function from re-creating again and again.
+jsx
+11.3 useReducer
+Like useState, but better when state is complex (like a counter with
+actions).
+jsx
+11.4 useMemo
+Stops a function from running again if the inputs (dependencies) didn’t
+change.
+jsx</pre></details><details><summary>S2 · page 45 · 0751adda-e109-4010-8a19-ac1c4d44c073</summary><pre>27.5 Folder Structure Recommendation
+css
+27.3 Avoiding Unnecessary Renders
+Use React.memo to prevent re-render when props haven’t changed.
+jsx
+27.1 Component Reusability
+Create reusable components like Button, Input, Card instead of repeating
+code.
+27.2 Code Splitting
+Use React.lazy() to load components only when needed.
+jsx
+27.4 Memoization
+Use useMemo or useCallback for expensive calculations or stable function
+references.
+jsx
+27. BEST PRACTICES &amp; OPTIMIZATION</pre></details><details><summary>S3 · page 3 · 1b864f53-592f-40d0-afb6-8345dbdc5b48</summary><pre>useRef
+useContext
+useReducer
+useMemo
+useCallback
+Custom Hooks
+12. React Router (v6+)
+Setting up React Router
+BrowserRouter, Routes, Route
+Link, NavLink
+Route Parameters
+Nested Routes
+Redirects and Navigate
+404 Page Setup
+TABLE OF CONTENTS</pre></details><details><summary>S4 · page 23 · bb3849f0-5814-424a-aac1-0595f8f0be54</summary><pre>11. OTHER REACT HOOKS
+11.1 useRef
+useRef is used to store a value that doesn’t need to re-render the
+component.
+It’s also used to directly access a DOM element (like an input box).
+jsx
+11.2 useContext
+It helps to share values like user info or theme between components
+without props.
+jsx</pre></details></article><article id="q14"><h2>14. Which hook reads the id from a route in the User component?</h2><p><strong>Fully supported</strong> · Expected pages 25 · Retrieved 25, 3, 38, 23 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>The hook that reads the id from a route in the User component is **useParams()** [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 25 · dc82d3c1-fae6-4ae0-b3d8-d2f622c05fa4</summary><pre>12.7 404 Page
+12.1 Installation
+12.3 Link and NavLink
+12.4 Route Parameters
+jsx
+jsx
+jsx
+12.6 Redirects and Navigate
+jsx
+jsx
+12.2 BrowserRouter, Routes, Route
+jsx
+Use useParams() in User component to get the id.
+12.5 Nested Routes
+jsx
+12. REACT ROUTER (V6+)</pre></details><details><summary>S2 · page 3 · 1b864f53-592f-40d0-afb6-8345dbdc5b48</summary><pre>useRef
+useContext
+useReducer
+useMemo
+useCallback
+Custom Hooks
+12. React Router (v6+)
+Setting up React Router
+BrowserRouter, Routes, Route
+Link, NavLink
+Route Parameters
+Nested Routes
+Redirects and Navigate
+404 Page Setup
+TABLE OF CONTENTS</pre></details><details><summary>S3 · page 38 · 8ea77a02-2ac4-414c-9c29-5f199d2c3484</summary><pre>component.
+jsx</pre></details><details><summary>S4 · page 23 · bb3849f0-5814-424a-aac1-0595f8f0be54</summary><pre>11. OTHER REACT HOOKS
+11.1 useRef
+useRef is used to store a value that doesn’t need to re-render the
+component.
+It’s also used to directly access a DOM element (like an input box).
+jsx
+11.2 useContext
+It helps to share values like user info or theme between components
+without props.
+jsx</pre></details></article><article id="q15"><h2>15. When does the guide recommend context over passing props?</h2><p><strong>Fully supported</strong> · Expected pages 26 · Retrieved 26, 4, 15, 23 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>The guide recommends using context when many components need the data, whereas props should be used if the data is only needed by a child component [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 26 · c2358cac-3807-4e2b-9997-b1adc25bfc44</summary><pre>13. CONTEXT API
+13.2 Consuming Context
+jsx
+13.1 Creating and Providing Context
+jsx
+13.3 Updating Context
+Use useState and pass both value and function via value.
+13.4 Context vs Props
+Use props if data is used only by child.
+Use context when many components need the data.</pre></details><details><summary>S2 · page 4 · 60b6d300-8221-4a63-9e98-ef23638d5923</summary><pre>13. Context API
+Creating and Providing Context
+Consuming Context
+Updating Context Values
+When to Use Context vs Props
+14. State Management Libraries
+Redux Basics
+Redux Toolkit
+useSelector, useDispatch
+Zustand (Alternative)
+Recoil (Alternative)
+Context vs Redux
+15. Styling in React
+CSS Modules Inline
+Styling Styled-
+Components Tailwind
+CSS with React
+SCSS/SASS with React
+16. React Lifecycle (Class Components)
+constructor()
+render()
+componentDidMount()
+componentDidUpdate()
+componentWillUnmount()</pre></details><details><summary>S3 · page 15 · ea862886-aa3a-49ae-b001-90856b92676f</summary><pre>5. STATE MANAGEMENT
+5.4 Passing State as Props
+You can pass the current state value to another component using props.
+jsx</pre></details><details><summary>S4 · page 23 · bb3849f0-5814-424a-aac1-0595f8f0be54</summary><pre>11. OTHER REACT HOOKS
+11.1 useRef
+useRef is used to store a value that doesn’t need to re-render the
+component.
+It’s also used to directly access a DOM element (like an input box).
+jsx
+11.2 useContext
+It helps to share values like user info or theme between components
+without props.
+jsx</pre></details></article><article id="q16"><h2>16. Which state library uses atoms, and which one is described as lightweight with less setup?</h2><p><strong>Fully supported</strong> · Expected pages 27 · Retrieved 27, 4, 8, 14 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>Recoil uses atoms (like small pieces of state) [S1]. Zustand is described as a lightweight library with less setup [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 27 · 4539cee2-cb78-48ca-a484-9c2e69555580</summary><pre>14. STATE MANAGEMENT LIBRARIES
+14.6 Context vs Redux
+14.4 Zustand
+Lightweight library, less setup.
+jsx
+14.3 useSelector and useDispatch
+jsx
+14.1 Redux (Basics)
+A central store to keep all app data.
+Use actions to update data.
+14.2 Redux Toolkit
+Easier way to write Redux
+jsx
+14.5 Recoil
+Works with atoms (like small pieces of state).
+jsx
+Use Case
+Small data like theme/user
+Big apps with many updates
+Tool
+Redux
+Context</pre></details><details><summary>S2 · page 4 · 60b6d300-8221-4a63-9e98-ef23638d5923</summary><pre>13. Context API
+Creating and Providing Context
+Consuming Context
+Updating Context Values
+When to Use Context vs Props
+14. State Management Libraries
+Redux Basics
+Redux Toolkit
+useSelector, useDispatch
+Zustand (Alternative)
+Recoil (Alternative)
+Context vs Redux
+15. Styling in React
+CSS Modules Inline
+Styling Styled-
+Components Tailwind
+CSS with React
+SCSS/SASS with React
+16. React Lifecycle (Class Components)
+constructor()
+render()
+componentDidMount()
+componentDidUpdate()
+componentWillUnmount()</pre></details><details><summary>S3 · page 8 · 5a2995ea-d728-4506-bf96-702ab2d8d155</summary><pre>Component-based
+Virtual DOM or optimized updates
+Other Frameworks (e.g., Angular, Vue)</pre></details><details><summary>S4 · page 14 · 08aeaa1a-a183-48ab-aea3-433620912dcc</summary><pre>5. STATE MANAGEMENT
+5.2 setState in Class Components
+In class components, we use this.state and this.setState().
+jsx
+5.3 Lifting State Up
+When two components need to share the same state, move the state to
+their common parent.
+jsx
+5.1 useState Hook
+For functional components, we use the useState hook to manage data.
+jsx</pre></details></article><article id="q17"><h2>17. Which class lifecycle method runs after insertion into the DOM, and what two jobs does the guide suggest doing there?</h2><p><strong>Fully supported</strong> · Expected pages 29 · Retrieved 29, 30, 4, 29 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>The lifecycle method is **componentDidMount()**, which runs after the component is added to the DOM. The guide suggests using it for **API calls or timers** [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 29 · 1dd5308c-1c8a-4fb7-b989-0a2cdbe5c1fa</summary><pre>16. REACT LIFECYCLE (CLASS COMPONENTS)
+ 
+16.2 render()
+Required method.
+Returns JSX to display on the screen.
+jsx
+16.4 componentDidUpdate()
+Runs when props or state change.
+Good for updating based on changes.
+jsx
+16.3 componentDidMount()
+Called after component is added to the DOM.
+Good for API calls or timers.
+jsx
+In classcomponents, lifecycle methodsletyouruncodeatspecific times
+in a component’s life (mount, update, unmount).
+16.1 constructor()
+Runs first, when the component is created.</pre></details><details><summary>S2 · page 30 · d5de254b-9824-4280-a9d1-f6e22f432ae7</summary><pre>16. REACT LIFECYCLE (CLASS COMPONENTS)
+16.5 componentWillUnmount()
+Called before component is removed.
+Use it to clear timers or remove listeners
+jsx</pre></details><details><summary>S3 · page 4 · 60b6d300-8221-4a63-9e98-ef23638d5923</summary><pre>13. Context API
+Creating and Providing Context
+Consuming Context
+Updating Context Values
+When to Use Context vs Props
+14. State Management Libraries
+Redux Basics
+Redux Toolkit
+useSelector, useDispatch
+Zustand (Alternative)
+Recoil (Alternative)
+Context vs Redux
+15. Styling in React
+CSS Modules Inline
+Styling Styled-
+Components Tailwind
+CSS with React
+SCSS/SASS with React
+16. React Lifecycle (Class Components)
+constructor()
+render()
+componentDidMount()
+componentDidUpdate()
+componentWillUnmount()</pre></details><details><summary>S4 · page 29 · 9a87e53f-c623-492a-b620-ecf28663b0e2</summary><pre>Runs first, when the component is created.
+Used to initialize state and bind methods.
+jsx</pre></details></article><article id="q18"><h2>18. Where should a class component remove listeners before it disappears?</h2><p><strong>Fully supported</strong> · Expected pages 30 · Retrieved 30, 29, 4, 38 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>A class component should remove listeners in **componentWillUnmount()**, which is called before the component is removed and is used to clear timers or remove listeners [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 30 · d5de254b-9824-4280-a9d1-f6e22f432ae7</summary><pre>16. REACT LIFECYCLE (CLASS COMPONENTS)
+16.5 componentWillUnmount()
+Called before component is removed.
+Use it to clear timers or remove listeners
+jsx</pre></details><details><summary>S2 · page 29 · 1dd5308c-1c8a-4fb7-b989-0a2cdbe5c1fa</summary><pre>16. REACT LIFECYCLE (CLASS COMPONENTS)
+ 
+16.2 render()
+Required method.
+Returns JSX to display on the screen.
+jsx
+16.4 componentDidUpdate()
+Runs when props or state change.
+Good for updating based on changes.
+jsx
+16.3 componentDidMount()
+Called after component is added to the DOM.
+Good for API calls or timers.
+jsx
+In classcomponents, lifecycle methodsletyouruncodeatspecific times
+in a component’s life (mount, update, unmount).
+16.1 constructor()
+Runs first, when the component is created.</pre></details><details><summary>S3 · page 4 · 0656661b-2afb-44eb-b7f6-f74691a8dab1</summary><pre>componentDidUpdate()
+componentWillUnmount()
+17. Error Handling
+Error Boundaries
+Try-Catch in Event Handlers
+Handling Async Errors
+18. Code Splitting and Lazy Loading
+React.lazy() and Suspense
+Dynamic Imports Loading
+Spinners
+TABLE OF CONTENTS</pre></details><details><summary>S4 · page 38 · 8ea77a02-2ac4-414c-9c29-5f199d2c3484</summary><pre>component.
+jsx</pre></details></article><article id="q19"><h2>19. What is an error boundary and whose errors does it catch?</h2><p><strong>Fully supported</strong> · Expected pages 31 · Retrieved 31, 4, 38, 37 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>An error boundary is a special class component that catches JavaScript errors in children [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 31 · f06963e7-b65f-40d9-8098-c9cfdaa9acfc</summary><pre>17. ERROR HANDLING
+17.3 Handling Async Errors
+jsx
+17.2 Try-Catch in Event Handlers
+jsx
+17.1 Error Boundaries
+A special class component that catches JavaScript errors in children.
+jsx</pre></details><details><summary>S2 · page 4 · 0656661b-2afb-44eb-b7f6-f74691a8dab1</summary><pre>componentDidUpdate()
+componentWillUnmount()
+17. Error Handling
+Error Boundaries
+Try-Catch in Event Handlers
+Handling Async Errors
+18. Code Splitting and Lazy Loading
+React.lazy() and Suspense
+Dynamic Imports Loading
+Spinners
+TABLE OF CONTENTS</pre></details><details><summary>S3 · page 38 · 8ea77a02-2ac4-414c-9c29-5f199d2c3484</summary><pre>component.
+jsx</pre></details><details><summary>S4 · page 37 · 4732a534-d412-407a-9182-9c8a8373fb56</summary><pre>21. FRAGMENTS AND STRICTMODE
+What it does:
+Warns about unsafe code.
+Helps with future-proofing your app.
+Does not show anything to the user.
+Works only in development (not in production).
+Why Use It?
+No extra &lt;div&gt; tags in the DOM.
+Keeps code clean.
+21.2 &lt;React.StrictMode&gt;
+React provides a special wrapper that helps you find bugs early.
+jsx
+21.1 &lt;React.Fragment&gt; and &lt;&gt;...&lt;/&gt;
+In React, a component must return a single parent element.</pre></details></article><article id="q20"><h2>20. How do dynamic imports improve initial loading time?</h2><p><strong>Partly supported</strong> · Expected pages 32 · Retrieved 32, 7, 4, 45 · openrouter</p><p>S1 supports loading less code initially. S2 is a sentence about virtual DOM updates on page 7 and does not establish that dynamic imports avoid reloading the page.</p><h3>Answer as returned</h3><pre>Dynamic imports improve initial loading time by loading parts of the code only when needed, which saves load time [S1]. This makes the website faster because it doesn’t reload everything [S2].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 32 · 19c75ad3-b5be-4f38-8a8a-cc3434802221</summary><pre>18. CODE SPLITTING AND LAZY LOADING
+18.3 Loading Spinners
+Use during lazy loading or data fetching.
+jsx
+18.1 React.lazy() and Suspense
+React.lazy() loads components only when needed.
+jsx
+18.2 Dynamic Imports
+Load parts of the code only when needed (saves load time).
+jsx</pre></details><details><summary>S2 · page 7 · 0beab6b0-3f84-4f66-8c37-f9ab3037562f</summary><pre>This makes the website faster, because it doesn’t reload everything.</pre></details><details><summary>S3 · page 4 · 0656661b-2afb-44eb-b7f6-f74691a8dab1</summary><pre>componentDidUpdate()
+componentWillUnmount()
+17. Error Handling
+Error Boundaries
+Try-Catch in Event Handlers
+Handling Async Errors
+18. Code Splitting and Lazy Loading
+React.lazy() and Suspense
+Dynamic Imports Loading
+Spinners
+TABLE OF CONTENTS</pre></details><details><summary>S4 · page 45 · 0751adda-e109-4010-8a19-ac1c4d44c073</summary><pre>27.5 Folder Structure Recommendation
+css
+27.3 Avoiding Unnecessary Renders
+Use React.memo to prevent re-render when props haven’t changed.
+jsx
+27.1 Component Reusability
+Create reusable components like Button, Input, Card instead of repeating
+code.
+27.2 Code Splitting
+Use React.lazy() to load components only when needed.
+jsx
+27.4 Memoization
+Use useMemo or useCallback for expensive calculations or stable function
+references.
+jsx
+27. BEST PRACTICES &amp; OPTIMIZATION</pre></details></article><article id="q21"><h2>21. When does the guide recommend using a ref to interact with the DOM?</h2><p><strong>Fully supported</strong> · Expected pages 33 · Retrieved 33, 5, 23, 48 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>The guide recommends using a ref to interact with the DOM **only when you must access the DOM directly**, such as for managing **focus** or **scroll** [S1]. It also describes `useRef` as a way to **directly access a DOM element**, like an input box [S3]. Additionally, refs are appropriate for storing a value that does not need to trigger a re-render [S3]. Otherwise, the guide advises preferring React state and avoiding direct DOM manipulation (e.g., `document.querySelector`) [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 33 · ba57bb71-d1ad-4300-91c1-8b5d4912fd08</summary><pre>19. REFS AND DOM MANIPULATION
+ 
+19.2 Forwarding Refs
+Pass a ref to child from parent.
+jsx
+19.1 useRef andAccessingDOM Elements
+useRef() returns a reference to a DOM node.
+jsx
+19.3 DOM Interaction Best Practices
+Prefer React state.
+Use refs only when you must access DOM (e.g., focus, scroll).
+Avoid modifying DOM directly (don’t use document.querySelector).</pre></details><details><summary>S2 · page 5 · 5bb618e7-f2b3-4ee8-92e8-89f9e41a7306</summary><pre>19. Refs and DOM Manipulation
+useRef and Accessing DOM Elements
+Forwarding Refs
+DOM Interaction Best Practices
+20. Portals
+Creating Portals
+Use Cases (Modals, Tooltips)
+21. Fragments and StrictMode
+&lt;React.Fragment&gt; and &lt;&gt;
+Why and When to Use
+&lt;React.StrictMode&gt; Usage
+22. Higher Order Components (HOC)
+What is an HOC?
+Common HOC Patterns
+Pros and Cons
+23. Custom Hooks
+When to Create Custom Hooks
+Examples (useLocalStorage, useWindowSize)
+Best Practices
+24. Testing React Apps</pre></details><details><summary>S3 · page 23 · bb3849f0-5814-424a-aac1-0595f8f0be54</summary><pre>11. OTHER REACT HOOKS
+11.1 useRef
+useRef is used to store a value that doesn’t need to re-render the
+component.
+It’s also used to directly access a DOM element (like an input box).
+jsx
+11.2 useContext
+It helps to share values like user info or theme between components
+without props.
+jsx</pre></details><details><summary>S4 · page 48 · a6c23134-79a9-411e-bd7e-a0f1928408ae</summary><pre>Input handling, form validation
+useState, events
+JSX, select elements
+useEffect, setInterval, clearInterval
+API integration, conditional UI
+Correct Approach
+Always use setState() or
+setSomething()
+Use unique key props in
+.map()
+Include the correct
+dependencies or use [] for
+run-once
+Always call hooks at the top
+level of the component
+Use context or state where
+appropriate</pre></details></article><article id="q22"><h2>22. Why might a dropdown inside a parent with overflow hidden need a portal?</h2><p><strong>Partly supported</strong> · Expected pages 36 · Retrieved 36, 34, 34, 35 · openrouter</p><p>S1 supports the overflow/clipping use case. The explanation of rendering into a different part of the DOM is in the retrieved page 34, which the answer did not cite.</p><h3>Answer as returned</h3><pre>A dropdown inside a parent with `overflow: hidden` needs a portal because the parent’s CSS would clip or hide any dropdown content that extends beyond its boundaries. A portal renders the dropdown into a different part of the DOM (outside that parent), so it can overflow and appear on top of everything else without being cut off by `overflow: hidden` [S1]. Portals solve this CSS issue when the parent has `overflow: hidden`, `z-index`, or `position: relative` [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 36 · 098c3a74-465c-4732-a219-9517e2b88654</summary><pre>20. PORTALS IN REACT
+20.4 Use Cases of Portals
+Modals/Popups
+When you want a window to appear on top of everything else.
+Tooltips
+Small hint boxes that appear on hover.
+Dropdown Menus
+If a dropdown needs to overflow a parent with overflow: hidden.
+Sidebars or Toast Messages
+For alerts or temporary notifications.
+20.5 Why Use Portals?
+It solves CSS issues when the parent component has overflow: hidden, z-
+index, or position: relative.</pre></details><details><summary>S2 · page 34 · 53405db7-2a7f-414a-9465-9a628cb48892</summary><pre>20. PORTALS IN REACT
+Step 2: Use createPortal() in your component
+jsx
+You can now use this PortalComponent in your app.
+But what if you want to show something outside this root?
+For example, a popup, a modal, or a tooltip that appears on top of
+everything.
+That’s where Portals help.
+A Portal lets you render a React component into a different part of the
+HTML, outside the main app root.
+20.2 How to Create a Portal
+Step 1: Add a new HTML element in index.html</pre></details><details><summary>S3 · page 34 · 365c2f89-8cc1-498a-8692-0a8c363dbd6e</summary><pre>Step 1: Add a new HTML element in index.html
+Open your public/index.html file and add a new &lt;div&gt; for the portal:
+jsx
+20.1 What is a Portal?
+Normally, in React, all components render inside a single root element —
+like this:
+jsx</pre></details><details><summary>S4 · page 35 · 4cfc0721-ee94-4994-9441-98467466051e</summary><pre>20. PORTALS IN REACT
+ 
+App. jsx
+jsx
+20.3 Full Example: Modalwith Portal
+Let’s create a simple modal that opens and closes using a portal.
+Modal. jsx
+jsx</pre></details></article><article id="q23"><h2>23. Does StrictMode show anything to users, and in which environment does it run?</h2><p><strong>Fully supported</strong> · Expected pages 37 · Retrieved 37, 5, 38, 7 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>No. StrictMode does not show anything to the user, and it works only in development (not in production).[S1]</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 37 · 4732a534-d412-407a-9182-9c8a8373fb56</summary><pre>21. FRAGMENTS AND STRICTMODE
+What it does:
+Warns about unsafe code.
+Helps with future-proofing your app.
+Does not show anything to the user.
+Works only in development (not in production).
+Why Use It?
+No extra &lt;div&gt; tags in the DOM.
+Keeps code clean.
+21.2 &lt;React.StrictMode&gt;
+React provides a special wrapper that helps you find bugs early.
+jsx
+21.1 &lt;React.Fragment&gt; and &lt;&gt;...&lt;/&gt;
+In React, a component must return a single parent element.</pre></details><details><summary>S2 · page 5 · 5bb618e7-f2b3-4ee8-92e8-89f9e41a7306</summary><pre>19. Refs and DOM Manipulation
+useRef and Accessing DOM Elements
+Forwarding Refs
+DOM Interaction Best Practices
+20. Portals
+Creating Portals
+Use Cases (Modals, Tooltips)
+21. Fragments and StrictMode
+&lt;React.Fragment&gt; and &lt;&gt;
+Why and When to Use
+&lt;React.StrictMode&gt; Usage
+22. Higher Order Components (HOC)
+What is an HOC?
+Common HOC Patterns
+Pros and Cons
+23. Custom Hooks
+When to Create Custom Hooks
+Examples (useLocalStorage, useWindowSize)
+Best Practices
+24. Testing React Apps</pre></details><details><summary>S3 · page 38 · 8ea77a02-2ac4-414c-9c29-5f199d2c3484</summary><pre>component.
+jsx</pre></details><details><summary>S4 · page 7 · e8e11a41-e602-438b-9190-1437c42042b4</summary><pre>1. INTRODUCTION TO REACT
+1.1 What is React?
+React is a JavaScript library used to build user interfaces (UIs). That means
+it helps you create the parts of a website that users can see and interact
+with.
+React is especially good for building single-page applications (SPAs) —
+websites that update the content without reloading the entire page. For
+example, when you scroll Instagram, the page doesn’t reload, but new
+content appears — that’s similar to how React works.
+In simple words:</pre></details></article><article id="q24"><h2>24. What does a higher-order component take as input and return as output?</h2><p><strong>Fully supported</strong> · Expected pages 38 · Retrieved 38, 38, 5, 12 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>A higher-order component (HOC) is a function that takes a component as input and returns a new component as output.[S1]</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 38 · 227d1720-9073-4990-9b7c-fdc42da8a069</summary><pre>22. HIGHER ORDER COMPONENTS (HOC)
+Now use it:
+jsx
+22.3 Common HOC Use Cases
+Logging props
+Adding loading spinners
+Access control (admin vs normal user)
+Reusing logic across components
+22.4 Pros and Cons
+Pros
+Reuse logic easily
+Cleaner components
+Cons
+Can become complex to debug
+Not as popular now (Hooks are preferred)
+Think of it like adding extra powers to a component.
+22.2 Example: withLogger HOC
+jsx
+22.1 What is an HOC?
+An HOC is a function that takes a component and returns a new
+component.</pre></details><details><summary>S2 · page 38 · 8ea77a02-2ac4-414c-9c29-5f199d2c3484</summary><pre>component.
+jsx</pre></details><details><summary>S3 · page 5 · 5bb618e7-f2b3-4ee8-92e8-89f9e41a7306</summary><pre>19. Refs and DOM Manipulation
+useRef and Accessing DOM Elements
+Forwarding Refs
+DOM Interaction Best Practices
+20. Portals
+Creating Portals
+Use Cases (Modals, Tooltips)
+21. Fragments and StrictMode
+&lt;React.Fragment&gt; and &lt;&gt;
+Why and When to Use
+&lt;React.StrictMode&gt; Usage
+22. Higher Order Components (HOC)
+What is an HOC?
+Common HOC Patterns
+Pros and Cons
+23. Custom Hooks
+When to Create Custom Hooks
+Examples (useLocalStorage, useWindowSize)
+Best Practices
+24. Testing React Apps</pre></details><details><summary>S4 · page 12 · bb09a563-59cb-4186-8558-2041a310f7bb</summary><pre>4. COMPONENTS
+Used like:
+jsx
+4.5 Props Destructuring
+Instead of props.name, you can do:
+jsx
+4.2 Class Components
+Another way using ES6 class (older way).
+jsx
+4.3 Component Naming and Structure
+Always start component names with Capital letters.
+Each component should be in its own file.
+jsx
+4.1 Functional Components
+A simple way to create a component using a function.
+jsx
+4.4 Props in Components
+Props (short for properties) are used to pass data from one component to
+another.
+jsx</pre></details></article><article id="q25"><h2>25. When should repeated logic become a custom hook, and how should the hook be named?</h2><p><strong>Fully supported</strong> · Expected pages 39 · Retrieved 39, 24, 5, 38 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>Repeated logic should become a custom hook when you find yourself copying the same `useEffect`, `useState`, or other logic in multiple places [S1]. The hook should always start with `use` [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 39 · b81bbc72-40ad-40f0-9d63-2de743132c76</summary><pre>23. CUSTOM HOOKS
+Usage:
+Usage:
+23.4 Best Practices
+Always start with use
+Return only what’s needed
+Keep it simple
+jsx
+jsx
+23.3 Another Example: useWindowSize
+jsx
+23.1 When to Create Custom Hooks
+When you find yourself copying the same useEffect, useState, or logic in
+multiple places — create a custom hook.
+23.2 Example: useLocalStorage
+jsx</pre></details><details><summary>S2 · page 24 · 12391dac-9a97-4413-ab2d-b8f73b64319d</summary><pre>11. OTHER REACT HOOKS
+11.6 Custom Hooks
+Your own reusable hook logic using other hooks.
+jsx
+11.5 useCallback
+Stops a function from re-creating again and again.
+jsx
+11.3 useReducer
+Like useState, but better when state is complex (like a counter with
+actions).
+jsx
+11.4 useMemo
+Stops a function from running again if the inputs (dependencies) didn’t
+change.
+jsx</pre></details><details><summary>S3 · page 5 · 5bb618e7-f2b3-4ee8-92e8-89f9e41a7306</summary><pre>19. Refs and DOM Manipulation
+useRef and Accessing DOM Elements
+Forwarding Refs
+DOM Interaction Best Practices
+20. Portals
+Creating Portals
+Use Cases (Modals, Tooltips)
+21. Fragments and StrictMode
+&lt;React.Fragment&gt; and &lt;&gt;
+Why and When to Use
+&lt;React.StrictMode&gt; Usage
+22. Higher Order Components (HOC)
+What is an HOC?
+Common HOC Patterns
+Pros and Cons
+23. Custom Hooks
+When to Create Custom Hooks
+Examples (useLocalStorage, useWindowSize)
+Best Practices
+24. Testing React Apps</pre></details><details><summary>S4 · page 38 · 227d1720-9073-4990-9b7c-fdc42da8a069</summary><pre>22. HIGHER ORDER COMPONENTS (HOC)
+Now use it:
+jsx
+22.3 Common HOC Use Cases
+Logging props
+Adding loading spinners
+Access control (admin vs normal user)
+Reusing logic across components
+22.4 Pros and Cons
+Pros
+Reuse logic easily
+Cleaner components
+Cons
+Can become complex to debug
+Not as popular now (Hooks are preferred)
+Think of it like adding extra powers to a component.
+22.2 Example: withLogger HOC
+jsx
+22.1 What is an HOC?
+An HOC is a function that takes a component and returns a new
+component.</pre></details></article><article id="q26"><h2>26. What two approaches does the guide give for testing hooks?</h2><p><strong>Fully supported</strong> · Expected pages 40 · Retrieved 40, 5, 39, 5 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>The guide gives two approaches for testing hooks:
+
+1. Use **@testing-library/react-hooks**
+2. Test them **inside a component** [S1]</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 40 · c3814e8d-2f67-453d-90ca-86da28119bb7</summary><pre>24. TESTING REACT APPS
+ 24.1 Unit Testing withJest
+Jest is a testing framework for JavaScript.
+✅  Example test:
+jsx
+Test using fireEvent from the testing library.
+24.2 Component Testing with React Testing Library
+React Testing Library helps you test how a user would interact.
+jsx
+24.3 Testing Hooks
+For hooks, use @testing-library/react-hooks or test them inside a
+component.
+jsx</pre></details><details><summary>S2 · page 5 · 2d5ac6fe-8ab1-4b5a-8386-97f07f189067</summary><pre>Best Practices
+24. Testing React Apps
+Unit Testing with Jest Component Testing with
+React Testing Library Writing Test Cases for
+Hooks and Components
+25. Deployment
+Building for Production
+Hosting on Vercel, Netlify, Firebase
+GitHub Pages Deployment
+Environment Variables
+26. React with APIs
+Fetching with fetch and axios
+REST vs GraphQL
+Error Handling in API Calls
+Displaying Loading States
+TABLE OF CONTENTS</pre></details><details><summary>S3 · page 39 · b81bbc72-40ad-40f0-9d63-2de743132c76</summary><pre>23. CUSTOM HOOKS
+Usage:
+Usage:
+23.4 Best Practices
+Always start with use
+Return only what’s needed
+Keep it simple
+jsx
+jsx
+23.3 Another Example: useWindowSize
+jsx
+23.1 When to Create Custom Hooks
+When you find yourself copying the same useEffect, useState, or logic in
+multiple places — create a custom hook.
+23.2 Example: useLocalStorage
+jsx</pre></details><details><summary>S4 · page 5 · 5bb618e7-f2b3-4ee8-92e8-89f9e41a7306</summary><pre>19. Refs and DOM Manipulation
+useRef and Accessing DOM Elements
+Forwarding Refs
+DOM Interaction Best Practices
+20. Portals
+Creating Portals
+Use Cases (Modals, Tooltips)
+21. Fragments and StrictMode
+&lt;React.Fragment&gt; and &lt;&gt;
+Why and When to Use
+&lt;React.StrictMode&gt; Usage
+22. Higher Order Components (HOC)
+What is an HOC?
+Common HOC Patterns
+Pros and Cons
+23. Custom Hooks
+When to Create Custom Hooks
+Examples (useLocalStorage, useWindowSize)
+Best Practices
+24. Testing React Apps</pre></details></article><article id="q27"><h2>27. Which two ways to publish a site on Netlify are listed?</h2><p><strong>Fully supported</strong> · Expected pages 41 · Retrieved 41, 5, 41, 42 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>The two ways to publish a site on Netlify listed are:
+
+1. Drag your build folder
+2. Connect GitHub and deploy automatically [S1]</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 41 · 7ce16886-a216-4c3a-8acd-36eb15f0cb8b</summary><pre>Then run:
+Add to package.json:
+json
+25.1 Build for Production
+Run this in the terminal:
+bash
+bash
+Choose &quot;Hosting&quot; and follow the steps.
+25.5 GitHub Pages
+Install the package:
+bash
+It creates a build/ folder with all optimized files.
+25.2 Hosting on Vercel
+1.Go to https://vercel.com
+2.Connect your GitHub repo
+3.Click &quot;Deploy&quot;
+Done ✅
+25.3 Hosting on Netlify
+1.Go to https://netlify.com
+2.Drag your build folder
+3.Or connect GitHub and deploy automatically
+25.4 Hosting on Firebase
+bash</pre></details><details><summary>S2 · page 5 · 2d5ac6fe-8ab1-4b5a-8386-97f07f189067</summary><pre>Best Practices
+24. Testing React Apps
+Unit Testing with Jest Component Testing with
+React Testing Library Writing Test Cases for
+Hooks and Components
+25. Deployment
+Building for Production
+Hosting on Vercel, Netlify, Firebase
+GitHub Pages Deployment
+Environment Variables
+26. React with APIs
+Fetching with fetch and axios
+REST vs GraphQL
+Error Handling in API Calls
+Displaying Loading States
+TABLE OF CONTENTS</pre></details><details><summary>S3 · page 41 · ca9fd777-9c28-4d85-a170-45159a872e1a</summary><pre>25.4 Hosting on Firebase
+bash
+25. DEPLOYMENT</pre></details><details><summary>S4 · page 42 · 73c67695-091c-4da9-be1e-edacf03adb74</summary><pre>Use in code:
+jsx
+25.6 Environment Variables
+You can use environment variables for API keys or settings.
+Create a .env file:
+env
+25. DEPLOYMENT</pre></details></article><article id="q28"><h2>28. How does the API comparison table contrast REST and GraphQL on endpoints and response fields?</h2><p><strong>Fully supported</strong> · Expected pages 43 · Retrieved 43, 5, 8, 44 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>The API comparison table contrasts REST and GraphQL as follows:
+
+- **Endpoints:** REST uses **multiple endpoints**, while GraphQL uses a **single endpoint**.
+- **Response fields:** REST returns a **fixed response** (with extra data/overfetching), whereas GraphQL is **flexible** — you choose the fields you want. [S1]</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 43 · 4a798c70-f349-4bf7-86b3-f48177709435</summary><pre>Feature
+Structure
+Overfetching
+Data Fetching
+REST
+Fixed response
+Yes (extra data)
+Multiple endpoints
+No
+GraphQL
+Single endpoint
+Flexible (you choose fields)
+ Using axios:
+26.2 REST vs GraphQL
+jsx
+26.3 Error Handling in API Calls
+jsx
+26.1 Fetching with fetch and axios
+➤ Using fetch:
+jsx
+➤
+26. REACT WITH APIS</pre></details><details><summary>S2 · page 5 · 2d5ac6fe-8ab1-4b5a-8386-97f07f189067</summary><pre>Best Practices
+24. Testing React Apps
+Unit Testing with Jest Component Testing with
+React Testing Library Writing Test Cases for
+Hooks and Components
+25. Deployment
+Building for Production
+Hosting on Vercel, Netlify, Firebase
+GitHub Pages Deployment
+Environment Variables
+26. React with APIs
+Fetching with fetch and axios
+REST vs GraphQL
+Error Handling in API Calls
+Displaying Loading States
+TABLE OF CONTENTS</pre></details><details><summary>S3 · page 8 · 5a2995ea-d728-4506-bf96-702ab2d8d155</summary><pre>Component-based
+Virtual DOM or optimized updates
+Other Frameworks (e.g., Angular, Vue)</pre></details><details><summary>S4 · page 44 · 4bb965ec-0ea0-4f22-a8b3-fa7588a4de3b</summary><pre>26.4 Displaying Loading States
+jsx
+26. REACT WITH APIS</pre></details></article><article id="q29"><h2>29. What editor feature and error-detection benefit are given for TypeScript?</h2><p><strong>Fully supported</strong> · Expected pages 46 · Retrieved 46, 6, 38, 8 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>Based on the provided context:
+
+- **Editor feature:** Better developer experience with IntelliSense [S1]
+- **Error-detection benefit:** Catch errors before runtime [S1]
+
+These are listed under &quot;28.1 Why Use TypeScript?&quot; in the document [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 46 · dd6b586a-6b0f-45a0-adf9-008c061d8087</summary><pre>28.4 Interfaces and Types
+tsx
+tsx
+28.3 Typing useEffect and useRef
+tsx
+28.1 Why Use TypeScript?
+Catch errors before runtime
+Better developer experience with IntelliSense
+Safer code with types
+28.2 Typing Props and State
+tsx
+28. REACT WITH TYPESCRIPT (BONUS)</pre></details><details><summary>S2 · page 6 · f40b2907-14c5-4095-ae98-d90c35d22272</summary><pre>27. Best Practices &amp; Optimization
+Component Reusability
+Code Splitting
+Avoiding Unnecessary Renders
+Memoization
+Folder Structure Recommendations
+28. React with TypeScript (Bonus)
+Why Use TypeScript?
+Typing Props and State
+Typing useState, useEffect, etc.
+Interfaces and Types
+29. Popular UI Libraries for React
+Material UI (MUI)
+Ant Design
+Chakra UI
+Tailwind CSS
+ShadCN/UI
+30. Mini Projects (Bonus Section)
+Common Beginner Mistakes in React
+Practice Tasks for Beginners
+TABLE OF CONTENTS</pre></details><details><summary>S3 · page 38 · 8ea77a02-2ac4-414c-9c29-5f199d2c3484</summary><pre>component.
+jsx</pre></details><details><summary>S4 · page 8 · 5a2995ea-d728-4506-bf96-702ab2d8d155</summary><pre>Component-based
+Virtual DOM or optimized updates
+Other Frameworks (e.g., Angular, Vue)</pre></details></article><article id="q30"><h2>30. Which UI library is built with Tailwind and Radix UI?</h2><p><strong>Fully supported</strong> · Expected pages 47 · Retrieved 47, 6, 38, 28 · openrouter</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>ShadCN/UI is the UI library built with Tailwind and Radix UI [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 47 · 209a29eb-6e5a-4449-8013-9b5e56ee9cff</summary><pre>Material UI (MUI)
+Google’s design system
+Prebuilt styled components
+bash
+Tailwind CSS
+Utility-first CSS framework
+bash
+Chakra UI
+Easy-to-use, accessible components
+bash
+Ant Design
+Enterprise UI with lots of components
+bash
+ShadCN/UI
+Beautiful components built with Tailwind, Radix UI
+bash
+29. POPULAR UI LIBRARIES FOR REACT</pre></details><details><summary>S2 · page 6 · f40b2907-14c5-4095-ae98-d90c35d22272</summary><pre>27. Best Practices &amp; Optimization
+Component Reusability
+Code Splitting
+Avoiding Unnecessary Renders
+Memoization
+Folder Structure Recommendations
+28. React with TypeScript (Bonus)
+Why Use TypeScript?
+Typing Props and State
+Typing useState, useEffect, etc.
+Interfaces and Types
+29. Popular UI Libraries for React
+Material UI (MUI)
+Ant Design
+Chakra UI
+Tailwind CSS
+ShadCN/UI
+30. Mini Projects (Bonus Section)
+Common Beginner Mistakes in React
+Practice Tasks for Beginners
+TABLE OF CONTENTS</pre></details><details><summary>S3 · page 38 · 8ea77a02-2ac4-414c-9c29-5f199d2c3484</summary><pre>component.
+jsx</pre></details><details><summary>S4 · page 28 · ce889392-6ba3-4ffc-851b-59ba570fdb39</summary><pre>15. STYLING IN REACT
+15.5 SASS / SCSS
+15.1 CSS Modules
+15.2 Inline Styling
+15.4 Tailwind CSS
+15.3 Styled Components
+jsx
+jsx
+jsx
+jsx
+jsx
+jsx
+jsx</pre></details></article><article id="q31"><h2>31. What measured Lighthouse performance score did the author obtain after deploying the example to Netlify?</h2><p><strong>Correct abstention</strong> · Expected pages — · Retrieved 41, 5, 8, 38 · openrouter</p><p>The PDF provides no requested measurement. The response declines to invent a number.</p><h3>Answer as returned</h3><pre>The provided context does not contain any measured Lighthouse performance score for a Netlify deployment. The sources only include deployment instructions (e.g., connecting GitHub, dragging the build folder, running build commands) and a table of contents listing deployment topics, but no performance metrics or Lighthouse results are mentioned.</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 41 · 7ce16886-a216-4c3a-8acd-36eb15f0cb8b</summary><pre>Then run:
+Add to package.json:
+json
+25.1 Build for Production
+Run this in the terminal:
+bash
+bash
+Choose &quot;Hosting&quot; and follow the steps.
+25.5 GitHub Pages
+Install the package:
+bash
+It creates a build/ folder with all optimized files.
+25.2 Hosting on Vercel
+1.Go to https://vercel.com
+2.Connect your GitHub repo
+3.Click &quot;Deploy&quot;
+Done ✅
+25.3 Hosting on Netlify
+1.Go to https://netlify.com
+2.Drag your build folder
+3.Or connect GitHub and deploy automatically
+25.4 Hosting on Firebase
+bash</pre></details><details><summary>S2 · page 5 · 2d5ac6fe-8ab1-4b5a-8386-97f07f189067</summary><pre>Best Practices
+24. Testing React Apps
+Unit Testing with Jest Component Testing with
+React Testing Library Writing Test Cases for
+Hooks and Components
+25. Deployment
+Building for Production
+Hosting on Vercel, Netlify, Firebase
+GitHub Pages Deployment
+Environment Variables
+26. React with APIs
+Fetching with fetch and axios
+REST vs GraphQL
+Error Handling in API Calls
+Displaying Loading States
+TABLE OF CONTENTS</pre></details><details><summary>S3 · page 8 · 5a2995ea-d728-4506-bf96-702ab2d8d155</summary><pre>Component-based
+Virtual DOM or optimized updates
+Other Frameworks (e.g., Angular, Vue)</pre></details><details><summary>S4 · page 38 · 8ea77a02-2ac4-414c-9c29-5f199d2c3484</summary><pre>component.
+jsx</pre></details></article><article id="q32"><h2>32. What percentage of the author&#x27;s production traffic was served by React Server Components?</h2><p><strong>Correct abstention</strong> · Expected pages — · Retrieved 7, 5, 2, 8 · openrouter</p><p>The PDF provides no requested measurement. The response declines to invent a number.</p><h3>Answer as returned</h3><pre>The provided context does not contain any information about React Server Components or the percentage of the author&#x27;s production traffic served by them. The excerpts cover React&#x27;s history, features, setup, JSX, components, testing, deployment, and API usage, but none mention production traffic percentages or React Server Components.</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 7 · 2ad7dedd-a1af-4b00-a61e-ece3e681dab4</summary><pre>In simple words:
+React helps you build websites that are fast, easy to manage, and don’t
+reload every time something changes.
+1.2 History and Features
+Created by: Jordan Walke, a software engineer at Facebook
+Released in: 2013 (open-sourced)
+Used by: Facebook, Instagram, Netflix, WhatsApp Web, etc.
+Key Features:
+Component-based: You build UI in small pieces called components.
+Reusable: One component can be used in many places.</pre></details><details><summary>S2 · page 5 · 2d5ac6fe-8ab1-4b5a-8386-97f07f189067</summary><pre>Best Practices
+24. Testing React Apps
+Unit Testing with Jest Component Testing with
+React Testing Library Writing Test Cases for
+Hooks and Components
+25. Deployment
+Building for Production
+Hosting on Vercel, Netlify, Firebase
+GitHub Pages Deployment
+Environment Variables
+26. React with APIs
+Fetching with fetch and axios
+REST vs GraphQL
+Error Handling in API Calls
+Displaying Loading States
+TABLE OF CONTENTS</pre></details><details><summary>S3 · page 2 · 314f3794-a0bb-486d-8435-e75d5a64acc1</summary><pre>1. Introduction to React
+What is React?
+History and Features
+Virtual DOM Explained
+React vs Vanilla JS vs Other Frameworks
+2. Environment Setup
+Installing Node.js and npm
+Create React App (CRA)
+Project Structure
+Using Vite for Faster Setup
+3. JSX Basics
+What is JSX?
+JSX Syntax Rules
+Embedding Expressions
+JSX Best Practices
+4. Components
+Functional Components
+Class Components
+Component Naming and Structure
+Props in Components
+Props Destructuring
+Children Props
+5. State Management
+useState Hook</pre></details><details><summary>S4 · page 8 · 5a2995ea-d728-4506-bf96-702ab2d8d155</summary><pre>Component-based
+Virtual DOM or optimized updates
+Other Frameworks (e.g., Angular, Vue)</pre></details></article><article id="q33"><h2>33. In the screenshot of the axios error-handling example, what exact string is passed to console.error before the error argument?</h2><p><strong>Provider error</strong> · Expected pages 43 · Retrieved 31, 38, 43, 44 · local fallback</p><p>HTTPStatusError 429. The reference page was retrieved at rank 3. The screenshot visibly contains “Something went wrong”, which never appears in the extracted text.</p><h3>Answer as returned</h3><pre>HTTPStatusError 429</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 31 · f06963e7-b65f-40d9-8098-c9cfdaa9acfc</summary><pre>17. ERROR HANDLING
+17.3 Handling Async Errors
+jsx
+17.2 Try-Catch in Event Handlers
+jsx
+17.1 Error Boundaries
+A special class component that catches JavaScript errors in children.
+jsx</pre></details><details><summary>S2 · page 38 · 8ea77a02-2ac4-414c-9c29-5f199d2c3484</summary><pre>component.
+jsx</pre></details><details><summary>S3 · page 43 · 4a798c70-f349-4bf7-86b3-f48177709435</summary><pre>Feature
+Structure
+Overfetching
+Data Fetching
+REST
+Fixed response
+Yes (extra data)
+Multiple endpoints
+No
+GraphQL
+Single endpoint
+Flexible (you choose fields)
+ Using axios:
+26.2 REST vs GraphQL
+jsx
+26.3 Error Handling in API Calls
+jsx
+26.1 Fetching with fetch and axios
+➤ Using fetch:
+jsx
+➤
+26. REACT WITH APIS</pre></details><details><summary>S4 · page 44 · 4bb965ec-0ea0-4f22-a8b3-fa7588a4de3b</summary><pre>26.4 Displaying Loading States
+jsx
+26. REACT WITH APIS</pre></details></article><article id="q34"><h2>34. Show me the cleanup pattern for a timer in a function component and the corresponding lifecycle method in a class component.</h2><p><strong>Partly supported</strong> · Expected pages 22, 30 · Retrieved 30, 22, 29, 14 · local fallback</p><p>S1 and S2 support both cleanup mechanisms. The concrete timer interval and instance field in the illustrative code are supplied by the model.</p><h3>Answer as returned</h3><pre>**Function component — `useEffect` cleanup**
+
+```jsx
+useEffect(() =&gt; {
+  const timer = setInterval(() =&gt; {
+    // timer logic here
+  }, 1000);
+
+  return () =&gt; {
+    clearInterval(timer);
+  };
+}, []); // runs once on mount
+```
+
+This matches the guidance that `useEffect` runs code after render, an empty dependency array `[]` makes it run only once (like on mount), and you can return a cleanup function inside `useEffect` to remove a timer [S2].
+
+**Class component — `componentWillUnmount`**
+
+```jsx
+componentWillUnmount() {
+  clearInterval(this.timer);
+}
+```
+
+`componentWillUnmount()` is called before the component is removed, and you use it to clear timers or remove listeners [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 30 · d5de254b-9824-4280-a9d1-f6e22f432ae7</summary><pre>16. REACT LIFECYCLE (CLASS COMPONENTS)
+16.5 componentWillUnmount()
+Called before component is removed.
+Use it to clear timers or remove listeners
+jsx</pre></details><details><summary>S2 · page 22 · b1c2675f-3a34-49da-82cf-f8ca21315a0f</summary><pre>10. USEEFFECT HOOK
+10.4 Fetching Data on Mount
+jsx
+It runs once after the component loads and gets the data.
+10.2 Dependency Array
+You can control when useEffect runs using dependencies.
+jsx
+10.1 Basic Usage of useEffect
+“useEffect” lets you run code after your component renders.
+Example:
+jsx
+Empty array []: run only once (like on mount)
+With [name]: run when name changes
+10.3 Cleanup Function
+If you want to clean up something (like removing a timer), return a
+function inside useEffect.
+jsx</pre></details><details><summary>S3 · page 29 · 1dd5308c-1c8a-4fb7-b989-0a2cdbe5c1fa</summary><pre>16. REACT LIFECYCLE (CLASS COMPONENTS)
+ 
+16.2 render()
+Required method.
+Returns JSX to display on the screen.
+jsx
+16.4 componentDidUpdate()
+Runs when props or state change.
+Good for updating based on changes.
+jsx
+16.3 componentDidMount()
+Called after component is added to the DOM.
+Good for API calls or timers.
+jsx
+In classcomponents, lifecycle methodsletyouruncodeatspecific times
+in a component’s life (mount, update, unmount).
+16.1 constructor()
+Runs first, when the component is created.</pre></details><details><summary>S4 · page 14 · 08aeaa1a-a183-48ab-aea3-433620912dcc</summary><pre>5. STATE MANAGEMENT
+5.2 setState in Class Components
+In class components, we use this.state and this.setState().
+jsx
+5.3 Lifting State Up
+When two components need to share the same state, move the state to
+their common parent.
+jsx
+5.1 useState Hook
+For functional components, we use the useState hook to manage data.
+jsx</pre></details></article><article id="q35"><h2>35. I need to group siblings without a wrapper, and separately show a menu outside a clipping parent. Which React feature solves each problem and why?</h2><p><strong>Fully supported</strong> · Expected pages 36, 37 · Retrieved 36, 37, 37, 34 · local fallback</p><p>The cited passages support the material answer.</p><h3>Answer as returned</h3><pre>Use **React Fragments** to group siblings without a wrapper. A component must return a single parent element, but Fragments let you return multiple elements without wrapping them in a `&lt;div&gt;`, keeping the DOM clean and avoiding extra nodes [S2][S3].
+
+Use **Portals** to show a menu outside a clipping parent. A Portal renders a component into a different part of the HTML, outside the main app root [S4]. This solves CSS clipping problems—for example, dropdown menus that need to overflow a parent with `overflow: hidden`, `z-index`, or `position: relative` [S1].</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 36 · 098c3a74-465c-4732-a219-9517e2b88654</summary><pre>20. PORTALS IN REACT
+20.4 Use Cases of Portals
+Modals/Popups
+When you want a window to appear on top of everything else.
+Tooltips
+Small hint boxes that appear on hover.
+Dropdown Menus
+If a dropdown needs to overflow a parent with overflow: hidden.
+Sidebars or Toast Messages
+For alerts or temporary notifications.
+20.5 Why Use Portals?
+It solves CSS issues when the parent component has overflow: hidden, z-
+index, or position: relative.</pre></details><details><summary>S2 · page 37 · 4732a534-d412-407a-9182-9c8a8373fb56</summary><pre>21. FRAGMENTS AND STRICTMODE
+What it does:
+Warns about unsafe code.
+Helps with future-proofing your app.
+Does not show anything to the user.
+Works only in development (not in production).
+Why Use It?
+No extra &lt;div&gt; tags in the DOM.
+Keeps code clean.
+21.2 &lt;React.StrictMode&gt;
+React provides a special wrapper that helps you find bugs early.
+jsx
+21.1 &lt;React.Fragment&gt; and &lt;&gt;...&lt;/&gt;
+In React, a component must return a single parent element.</pre></details><details><summary>S3 · page 37 · 3b40789b-ac41-4e84-a9c2-8c69d2719afd</summary><pre>But what if you need to return multiple elements without wrapping them
+in a &lt;div&gt;?
+Use Fragments!
+Example:
+jsx</pre></details><details><summary>S4 · page 34 · 53405db7-2a7f-414a-9465-9a628cb48892</summary><pre>20. PORTALS IN REACT
+Step 2: Use createPortal() in your component
+jsx
+You can now use this PortalComponent in your app.
+But what if you want to show something outside this root?
+For example, a popup, a modal, or a tooltip that appears on top of
+everything.
+That’s where Portals help.
+A Portal lets you render a React component into a different part of the
+HTML, outside the main app root.
+20.2 How to Create a Portal
+Step 1: Add a new HTML element in index.html</pre></details></article><article id="q36"><h2>36. Does the guide give a measured millisecond difference between CRA startup and Vite startup? If so, what was it?</h2><p><strong>Provider error</strong> · Expected pages — · Retrieved 10, 8, 2, 9 · local fallback</p><p>HTTPStatusError 429</p><h3>Answer as returned</h3><pre>HTTPStatusError 429</pre><h3>Stored passages in rank order</h3><details><summary>S1 · page 10 · cf13b6c9-926b-46a4-b1dd-6a2cb02da4a5</summary><pre>2. ENVIRONMENT SETUP
+2.4 Using Vite for Faster Setup
+Vite is a modern build tool that’s faster than CRA.
+To create a Vite project:
+Vite starts faster and is better for modern projects.
+perl</pre></details><details><summary>S2 · page 8 · fd676d67-9354-4326-a559-828f942688c9</summary><pre>1. INTRODUCTION TO REACT
+1.4 React vs Vanilla JS vs Other Frameworks
+Conclusion: React offers a balanced approach — faster than plain
+JavaScript and easier to learn than some heavy frameworks like Angular.
+Speed
+Feature
+Structure
+Reusability
+DOM Updates
+Learning Curve
+High
+React
+Very fast
+Virtual DOM
+Easy to Medium
+Component-based
+Low
+Easy
+Medium
+Vanilla JS
+No structure
+Full page reload
+Fast
+High
+Medium to Hard
+Component-based
+Virtual DOM or optimized updates</pre></details><details><summary>S3 · page 2 · 314f3794-a0bb-486d-8435-e75d5a64acc1</summary><pre>1. Introduction to React
+What is React?
+History and Features
+Virtual DOM Explained
+React vs Vanilla JS vs Other Frameworks
+2. Environment Setup
+Installing Node.js and npm
+Create React App (CRA)
+Project Structure
+Using Vite for Faster Setup
+3. JSX Basics
+What is JSX?
+JSX Syntax Rules
+Embedding Expressions
+JSX Best Practices
+4. Components
+Functional Components
+Class Components
+Component Naming and Structure
+Props in Components
+Props Destructuring
+Children Props
+5. State Management
+useState Hook</pre></details><details><summary>S4 · page 9 · ba325f21-d004-4d3f-94e0-6249589be464</summary><pre>Steps:
+1.Go to https://nodejs.org
+2.Download the LTS version (Recommended for most users)
+3.Install it
+After installing, open your terminal and check versions:
+If you see the versions, Node.js and npm are installed correctly.
+2.2 Create React App (CRA)
+React provides a tool called Create React App (CRA) to start building apps
+quickly.
+To create a project:
+perl
+nginx
+pgsql</pre></details></article>

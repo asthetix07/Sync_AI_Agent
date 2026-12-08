@@ -83,4 +83,5 @@ class KeyPool:
 from app.config import settings as _settings  # noqa: E402
 
 openrouter_key_pool = KeyPool.from_csv(_settings.get_openrouter_keys(), name="openrouter")
+gemini_key_pool = KeyPool.from_csv(_settings.get_gemini_keys(), name="gemini")
 serper_key_pool = KeyPool.from_csv(_settings.get_serper_keys(), name="serper")

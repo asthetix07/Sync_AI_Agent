@@ -16,7 +16,7 @@ from sqlalchemy import text as sql_text
 
 from app.db.vector_store import VectorStore
 from app.db.postgres import SessionLocal, Collection, Embedding
-from app.core.key_pool import KeyPool
+from app.core.key_pool import gemini_key_pool
 from app.config import settings
 from app.utils.logger import logger
 
@@ -32,11 +32,7 @@ _BATCH_EMBED_URL = (
 _DETECTED_DIMENSION: Optional[int] = None
 
 
-# ── Gemini embedding key pool (rotates across GEMINI_API_KEYS) ────────
-_gemini_key_pool = KeyPool.from_csv(settings.get_gemini_keys(), name="gemini_embed")
-
-
-def _detect_embedding_dimension() -> int:
+def _detect_embedding_dimension(api_key: Optional[str] = None) -> int:
     """
     Detect the actual output dimension of the configured embedding model
     by making a single batchEmbedContents call.
@@ -50,7 +46,7 @@ def _detect_embedding_dimension() -> int:
 
     model_name = settings.embedding_model
     url = _BATCH_EMBED_URL.format(model=model_name)
-    api_key = _gemini_key_pool.get_key()
+    key = api_key or gemini_key_pool.get_key()
 
     body = {
         "requests": [
@@ -64,7 +60,7 @@ def _detect_embedding_dimension() -> int:
     }
 
     try:
-        resp = httpx.post(url, params={"key": api_key}, json=body, timeout=30.0)
+        resp = httpx.post(url, params={"key": key}, json=body, timeout=30.0)
         resp.raise_for_status()
         data = resp.json()
         values = data["embeddings"][0]["values"]
@@ -118,7 +114,7 @@ class PgVectorStore(VectorStore):
 
     # ── Batch embedding via REST API with key rotation ────────────────
 
-    def _batch_embed(self, texts: List[str]) -> List[List[float]]:
+    def _batch_embed(self, texts: List[str], api_key: Optional[str] = None) -> List[List[float]]:
         """Embed texts via the Gemini batchEmbedContents REST API with key rotation."""
         all_embeddings: List[List[float]] = []
         model_name = settings.embedding_model
@@ -126,7 +122,7 @@ class PgVectorStore(VectorStore):
 
         for start in range(0, len(texts), _EMBED_BATCH_SIZE):
             batch = texts[start : start + _EMBED_BATCH_SIZE]
-            api_key = _gemini_key_pool.get_key()
+            key = api_key or gemini_key_pool.get_key()
 
             body = {
                 "requests": [
@@ -140,7 +136,7 @@ class PgVectorStore(VectorStore):
                 ]
             }
 
-            resp = httpx.post(url, params={"key": api_key}, json=body, timeout=120.0)
+            resp = httpx.post(url, params={"key": key}, json=body, timeout=120.0)
             resp.raise_for_status()
             data = resp.json()
 

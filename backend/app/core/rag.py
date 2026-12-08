@@ -18,7 +18,7 @@ from typing import AsyncGenerator, List, Optional
 from uuid import UUID
 
 from app.db.vector_store_factory import vector_store
-from app.core.key_pool import KeyPool
+from app.core.key_pool import openrouter_key_pool
 from app.core.openrouter import ChatOpenRouter
 from app.core.rerank import rerank_passages
 from app.core.tools import WebSource
@@ -26,13 +26,9 @@ from app.config import settings
 from app.utils.logger import logger
 
 
-# ── API Key Pool for RAG LLM (OpenRouter) ─────────────────────────────
-_openrouter_key_pool = KeyPool.from_csv(settings.get_openrouter_keys(), name="openrouter_rag")
-
-
 def _get_rag_llm(provider: Optional[str] = None, temperature: float = 0.3):
     """Get a RAG-generation LLM instance (OpenRouter) with rotated API key."""
-    api_key = _openrouter_key_pool.get_key()
+    api_key = openrouter_key_pool.get_key()
     return ChatOpenRouter(
         model=settings.openrouter_chat_model,
         api_key=api_key,

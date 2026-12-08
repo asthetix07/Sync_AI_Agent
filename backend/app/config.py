@@ -118,9 +118,10 @@ class Settings(BaseSettings):
     memory_cache_ttl: int = 300          # seconds before a cached session expires
     memory_cache_max_sessions: int = 100 # max sessions held in-memory
 
-    # ── Cookie settings ──────────────────────────────────
+    # ── Cookie & Proxy settings ──────────────────────────
     cookie_secure: bool = False     # Set True in production (HTTPS only)
     cookie_domain: str = ""         # Set to your domain in production
+    trust_proxy_headers: bool = False  # Only trust X-Forwarded-For behind a trusted proxy
 
     # ── Redis (Rate limiting / Caching) ──────────────────
     redis_url: str = ""             # Redis connection URI (e.g., redis://localhost:6379)

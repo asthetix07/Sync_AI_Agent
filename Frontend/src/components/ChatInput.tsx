@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useSyncExternalStore } from "react";
+import React, { useState, useRef, useEffect, useCallback, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -36,18 +36,24 @@ export default function ChatInput({
   const [isFocused, setIsFocused] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const appendTranscript = useCallback((text: string) => {
+    setInput(draft => draft && !/\s$/.test(draft) ? `${draft} ${text}` : draft + text);
+    textareaRef.current?.focus();
+  }, []);
 
   const {
     isRecording,
+    isTranscribing,
     isRequestingPermission,
     remainingSeconds,
     audioLevel,
     statusNotice,
     stopRecording,
     toggleRecording,
-  } = useVoiceRecorder();
+  } = useVoiceRecorder(appendTranscript);
 
-  const isMicDisabled = isDisabled || Boolean(isLoading) || isRequestingPermission;
+  const isMicDisabled = isDisabled || Boolean(isLoading) || isRequestingPermission || isTranscribing;
+  const canSend = Boolean(input.trim()) && !isMicDisabled && !isRecording;
 
   // Stop active voice recording if input becomes disabled or chat starts loading
   useEffect(() => {
@@ -70,7 +76,7 @@ export default function ChatInput({
 
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (input.trim() && !isLoading) {
+    if (canSend) {
       onSend(input.trim());
       setInput("");
       // Reset textarea height
@@ -223,7 +229,7 @@ export default function ChatInput({
 
       {/* ── Voice Status Notice (e.g., 5s silence stop / permission denied) ── */}
       <AnimatePresence>
-        {!isRecording && statusNotice && (
+        {!isRecording && (statusNotice || isTranscribing) && (
           <motion.div
             key="voice-status-notice"
             initial={{ opacity: 0, y: 6, scale: 0.96 }}
@@ -240,7 +246,7 @@ export default function ChatInput({
               }}
               role="status"
             >
-              <span>{statusNotice}</span>
+              <span>{isTranscribing ? "Transcribing…" : statusNotice}</span>
             </div>
           </motion.div>
         )}
@@ -347,7 +353,7 @@ export default function ChatInput({
             whileTap={{ scale: input.trim() && !isLoading && !isDisabled ? 0.92 : 1 }}
             transition={{ type: "spring", stiffness: 450, damping: 25 }}
             type="submit"
-            disabled={!input.trim() || isLoading || isDisabled}
+            disabled={!canSend}
             aria-label="Send message"
             title="Send message"
             className="p-2 sm:p-2.5 transition-all duration-200 opacity-80 hover:opacity-100 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"

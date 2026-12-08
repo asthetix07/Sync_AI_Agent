@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
+import { transcribeRecording } from "@/lib/api";
+import { encodeRecording } from "@/lib/voice-recording";
 
 export const MAX_RECORDING_SECONDS = 120; // 2 minutes
 const SILENCE_TIMEOUT_MS = 5000; // Stop if no speech detected for 5 seconds
@@ -10,6 +12,7 @@ const NOTICE_DURATION_MS = 3500;
 
 export interface UseVoiceRecorderReturn {
   isRecording: boolean;
+  isTranscribing: boolean;
   isRequestingPermission: boolean;
   remainingSeconds: number;
   audioLevel: number;
@@ -43,13 +46,11 @@ function getPermissionErrorMessage(err: unknown): string {
   return "Unable to access microphone. Please check your browser settings.";
 }
 
-/**
- * Manages browser microphone permission, live audio-level sampling for animation,
- * automatic stop after 3s of silence, and a 2-minute countdown timer.
- * Currently animation-only (no backend upload/transcription yet).
- */
-export function useVoiceRecorder(): UseVoiceRecorderReturn {
+export function useVoiceRecorder(onTranscript: (text: string) => void): UseVoiceRecorderReturn {
   const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const captureRef = useRef<AudioWorkletNode | null>(null);
+  const pendingRef = useRef<AbortController | null>(null);
   const [isRequestingPermission, setIsRequestingPermission] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState(MAX_RECORDING_SECONDS);
   const [audioLevel, setAudioLevel] = useState(0);
@@ -91,6 +92,12 @@ export function useVoiceRecorder(): UseVoiceRecorderReturn {
   }, []);
 
   const cleanupAudioPipeline = useCallback(() => {
+    if (captureRef.current) {
+      captureRef.current.port.onmessage = null;
+      captureRef.current.port.close();
+      captureRef.current.disconnect();
+      captureRef.current = null;
+    }
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -128,12 +135,13 @@ export function useVoiceRecorder(): UseVoiceRecorderReturn {
 
   const stopRecording = useCallback(
     (reason?: string) => {
-      if (!isRecordingRef.current && !streamRef.current) return;
+      if (!isRecordingRef.current) return;
       isRecordingRef.current = false;
-      cleanupAudioPipeline();
+      captureRef.current?.port.postMessage("finish");
 
       if (isMountedRef.current) {
         setIsRecording(false);
+        setIsTranscribing(true);
         setAudioLevel(0);
         setRemainingSeconds(MAX_RECORDING_SECONDS);
         if (reason) {
@@ -141,11 +149,11 @@ export function useVoiceRecorder(): UseVoiceRecorderReturn {
         }
       }
     },
-    [cleanupAudioPipeline, showNotice]
+    [showNotice]
   );
 
   const startRecording = useCallback(async () => {
-    if (isRecordingRef.current || isStartingRef.current) return;
+    if (captureRef.current || pendingRef.current || isStartingRef.current) return;
 
     if (
       typeof navigator === "undefined" ||
@@ -172,19 +180,57 @@ export function useVoiceRecorder(): UseVoiceRecorderReturn {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext })
           .webkitAudioContext;
-      const ctx = new AudioCtx();
+      streamRef.current = stream;
+      const ctx = new AudioCtx({ sampleRate: 16000 });
+      audioCtxRef.current = ctx;
       if (ctx.state === "suspended") {
         await ctx.resume();
       }
+      await ctx.audioWorklet.addModule("/voice-capture.js");
+      if (!isMountedRef.current || ctx !== audioCtxRef.current) return;
 
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
       analyser.smoothingTimeConstant = 0.4;
       source.connect(analyser);
-
-      streamRef.current = stream;
-      audioCtxRef.current = ctx;
+      const capture = new AudioWorkletNode(ctx, "voice-capture", {
+        channelCount: 1, channelCountMode: "explicit", numberOfOutputs: 0,
+      });
+      captureRef.current = capture;
+      source.connect(capture);
+      capture.onprocessorerror = () => {
+        isRecordingRef.current = false;
+        cleanupAudioPipeline();
+        setIsRecording(false);
+        setIsTranscribing(false);
+        showNotice("Audio capture failed. Please record again.");
+      };
+      capture.port.onmessage = async (event: MessageEvent<Int16Array>) => {
+        isRecordingRef.current = false;
+        cleanupAudioPipeline();
+        setIsRecording(false);
+        setIsTranscribing(true);
+        const controller = new AbortController();
+        pendingRef.current = controller;
+        try {
+          if (!event.data.length || !event.data.some(sample => sample !== 0)) {
+            throw new Error("No audio captured. Please try again.");
+          }
+          const text = await transcribeRecording(encodeRecording(event.data), controller.signal);
+          if (!controller.signal.aborted) {
+            clearNotice();
+            onTranscript(text);
+          }
+        } catch (err) {
+          if (!controller.signal.aborted) {
+            showNotice(err instanceof Error ? err.message : "Transcription failed.");
+          }
+        } finally {
+          pendingRef.current = null;
+          if (isMountedRef.current) setIsTranscribing(false);
+        }
+      };
       sourceRef.current = source;
       analyserRef.current = analyser;
 
@@ -270,7 +316,7 @@ export function useVoiceRecorder(): UseVoiceRecorderReturn {
         setIsRequestingPermission(false);
       }
     }
-  }, [cleanupAudioPipeline, clearNotice, showNotice, stopRecording]);
+  }, [cleanupAudioPipeline, clearNotice, onTranscript, showNotice, stopRecording]);
 
   const toggleRecording = useCallback(() => {
     if (isRecordingRef.current) {
@@ -284,6 +330,7 @@ export function useVoiceRecorder(): UseVoiceRecorderReturn {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      pendingRef.current?.abort();
       isRecordingRef.current = false;
       cleanupAudioPipeline();
       if (noticeTimerRef.current) {
@@ -294,6 +341,7 @@ export function useVoiceRecorder(): UseVoiceRecorderReturn {
 
   return {
     isRecording,
+    isTranscribing,
     isRequestingPermission,
     remainingSeconds,
     audioLevel,

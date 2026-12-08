@@ -134,6 +134,15 @@ async function fetchWithAuthRefresh(
   return res;
 }
 
+export async function transcribeRecording(audio: Blob, signal: AbortSignal): Promise<string> {
+  const response = await fetchWithAuthRefresh("/api/transcriptions", {
+    method: "POST", body: audio, signal,
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Transcription failed.");
+  return z.string().trim().min(1).parse(data.text);
+}
+
 /* ── Silent token refresh ──────────────────────────────── */
 
 /** In-flight refresh promise — deduplicates concurrent 401 retries */

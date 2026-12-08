@@ -21,7 +21,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatResult, ChatGenerationChunk
 from pydantic import Field
 
-from app.core.key_pool import KeyPool
+from app.core.key_pool import openrouter_key_pool
 from app.config import settings
 from app.utils.logger import logger
 
@@ -44,14 +44,6 @@ class ChatOpenRouter(BaseChatModel):
     max_tokens: Optional[int] = Field(default=None)
     top_p: Optional[float] = Field(default=None)
     api_key: Optional[str] = Field(default=None, exclude=True)
-
-    def __init__(self, **kwargs: Any):
-        super().__init__(**kwargs)
-        self._key_pool = KeyPool.from_csv(
-            settings.get_openrouter_keys(), name="openrouter"
-        )
-        if self.api_key is None:
-            self.api_key = self._key_pool.get_key()
 
     @property
     def _llm_type(self) -> str:
@@ -101,11 +93,8 @@ class ChatOpenRouter(BaseChatModel):
         return payload
 
     def _headers(self) -> dict:
-        # Rotate key on every request when multiple keys are configured
-        if self._key_pool and self._key_pool.count > 0:
-            key = self._key_pool.get_key()
-        else:
-            key = self.api_key
+        # Honor caller-supplied key; otherwise rotate via the shared pool
+        key = self.api_key or openrouter_key_pool.get_key()
         return {
             "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
