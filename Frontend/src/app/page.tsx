@@ -4,8 +4,8 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getMe } from "@/lib/api";
-import HomeView from "@/components/HomeView";
-import SignupDialog from "@/components/SignupDialog";
+import HomeView from "@/components/chat/HomeView";
+import SignupDialog from "@/components/modals/SignupDialog";
 
 const LEGACY_AUTH_STORAGE_KEY = "sync_ai_google_auth_user";
 

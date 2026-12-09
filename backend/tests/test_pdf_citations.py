@@ -5,12 +5,12 @@ from uuid import uuid4
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
-from app.db import postgres
+from app.db import postgres, session as db_session
 
 
 def test_passage_lookup_restricts_owner_session_and_soft_deletion(monkeypatch):
     engine = create_engine("sqlite://")
-    monkeypatch.setattr(postgres, "SessionLocal", sessionmaker(bind=engine))
+    monkeypatch.setattr(db_session, "SessionLocal", sessionmaker(bind=engine))
     session_id, other_session, passage_id = uuid4(), uuid4(), uuid4()
     with engine.begin() as conn:
         conn.execute(text("CREATE TABLE chat_sessions (session_id TEXT, user_id TEXT, deleted_at TEXT)"))
@@ -39,8 +39,8 @@ def test_streamed_citation_survives_history_and_resolves_via_api(monkeypatch):
     from langchain_core.language_models.fake_chat_models import FakeListChatModel
     from langchain_core.messages import AIMessage
     from app.api import chat, session
-    from app.core import agent, rag
-    from app.core.dependencies import get_current_user
+    from app.ai import agent, rag
+    from app.auth.dependencies import get_current_user
 
     app = FastAPI()
     app.include_router(chat.router)

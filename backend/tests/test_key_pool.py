@@ -4,7 +4,7 @@ Tests round-robin rotation, thread safety, and CSV parsing.
 """
 
 import threading
-from app.core.key_pool import KeyPool
+from app.services.key_pool import KeyPool
 
 
 def test_key_pool_rotation():
@@ -85,7 +85,7 @@ def test_key_pool_count():
 
 def test_chat_openrouter_honors_supplied_key_and_rotates_shared_pool(monkeypatch):
     """ChatOpenRouter uses caller key when given, else draws from openrouter_key_pool."""
-    from app.core import openrouter as openrouter_mod
+    from app.ai import openrouter as openrouter_mod
 
     shared_pool = KeyPool(["or-1", "or-2"], name="openrouter-test")
     monkeypatch.setattr(openrouter_mod, "openrouter_key_pool", shared_pool)
@@ -104,7 +104,7 @@ def test_chat_openrouter_honors_supplied_key_and_rotates_shared_pool(monkeypatch
 def test_serper_search_honors_supplied_key_and_rotates_shared_pool(monkeypatch):
     """search_web_sources uses caller key when given, else draws from serper_key_pool."""
     from unittest.mock import MagicMock
-    from app.core import tools as tools_mod
+    from app.ai import tools as tools_mod
 
     shared_pool = KeyPool(["serp-1", "serp-2"], name="serper-test")
     monkeypatch.setattr(tools_mod, "serper_key_pool", shared_pool)

@@ -10,9 +10,9 @@ import asyncio
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from app.core.memory import get_session_history, memory
-from app.core.dependencies import get_current_user
-from app.core.rate_limit import limiter
+from app.ai.memory import get_session_history, memory
+from app.auth.dependencies import get_current_user
+from app.services.rate_limit import limiter
 from app.db.postgres import (
     get_user_sessions,
     get_pdf_passage,
@@ -110,7 +110,7 @@ async def get_session(request: Request, session_id: str, user: dict = Depends(ge
             detail="You do not have access to this session",
         )
 
-    history = get_session_history(session_id)
+    history = await asyncio.to_thread(get_session_history, session_id)
     messages = [
         MessageOut(
             role=msg.type,  # "human" or "ai"

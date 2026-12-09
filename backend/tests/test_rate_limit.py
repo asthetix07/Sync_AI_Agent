@@ -2,8 +2,8 @@
 
 from starlette.requests import Request
 
-from app.core import rate_limit as rl
-from app.core.security import create_access_token, create_refresh_token
+from app.services import rate_limit as rl
+from app.auth.security import create_access_token, create_refresh_token
 
 
 def _make_request(

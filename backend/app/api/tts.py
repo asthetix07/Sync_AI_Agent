@@ -6,9 +6,9 @@ import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
-from app.core.dependencies import get_current_user
-from app.core.rate_limit import limiter
-from app.core.tts import DEFAULT_VOICE, VOICE_OPTIONS, TTSServiceError, synthesize_speech
+from app.auth.dependencies import get_current_user
+from app.services.rate_limit import limiter
+from app.ai.tts import DEFAULT_VOICE, VOICE_OPTIONS, TTSServiceError, synthesize_speech
 from app.db.postgres import get_user_voice
 from app.models.tts import TTSRequest
 from app.utils.logger import logger

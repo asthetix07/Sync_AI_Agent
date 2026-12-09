@@ -3,7 +3,7 @@ Unit tests for Intent Classification (app/core/intent.py).
 Tests heuristic classification patterns and IntentResult behavior.
 """
 
-from app.core.intent import (
+from app.ai.intent import (
     IntentResult,
     _heuristic_classify,
     classify_intent,

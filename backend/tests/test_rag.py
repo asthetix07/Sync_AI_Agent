@@ -7,14 +7,14 @@ with mocked vector store and LLM.
 from unittest.mock import MagicMock, patch
 import uuid
 
-from app.core.rag import (
+from app.ai.rag import (
     format_docs,
     citation_footer,
     get_rag_docs,
     rag_chat,
     _build_rag_system_prompt,
 )
-from app.core.memory import memory
+from app.ai.memory import memory
 from langchain_core.documents import Document
 
 
@@ -52,7 +52,7 @@ def test_get_rag_docs_returns_empty_on_failure():
     """get_rag_docs should return empty list when vector store fails."""
     session_id = str(uuid.uuid4())
 
-    with patch("app.core.rag.vector_store") as mock_store:
+    with patch("app.ai.rag.vector_store") as mock_store:
         mock_store.hybrid_search.side_effect = Exception("DB down")
         result = get_rag_docs(session_id, "test query")
         assert result == []
@@ -63,7 +63,7 @@ def test_get_rag_docs_returns_docs():
     session_id = str(uuid.uuid4())
     expected = [Document(page_content="test content", metadata={"session_id": session_id})]
 
-    with patch("app.core.rag.vector_store") as mock_store:
+    with patch("app.ai.rag.vector_store") as mock_store:
         mock_store.hybrid_search.return_value = expected
         result = get_rag_docs(session_id, "test query")
         assert len(result) == 1
@@ -74,7 +74,7 @@ def test_rag_chat_returns_none_when_no_docs():
     """rag_chat should return None when no documents are found."""
     session_id = str(uuid.uuid4())
 
-    with patch("app.core.rag.get_rag_docs", return_value=[]):
+    with patch("app.ai.rag.get_rag_docs", return_value=[]):
         result = rag_chat(session_id, "test question", [])
         assert result is None
 
@@ -84,8 +84,8 @@ def test_rag_chat_invokes_chain_with_context():
     session_id = str(uuid.uuid4())
     docs = [Document(page_content="The answer is 42", metadata={"session_id": session_id})]
 
-    with patch("app.core.rag.get_rag_docs", return_value=docs):
-        with patch("app.core.rag._get_rag_llm") as mock_llm_constructor:
+    with patch("app.ai.rag.get_rag_docs", return_value=docs):
+        with patch("app.ai.rag._get_rag_llm") as mock_llm_constructor:
             mock_llm = MagicMock()
             mock_llm_constructor.return_value = mock_llm
 
@@ -93,7 +93,7 @@ def test_rag_chat_invokes_chain_with_context():
             mock_parser = MagicMock()
             mock_parser.invoke.return_value = "The answer is 42."
 
-            with patch("app.core.rag.RAG_PROMPT") as mock_prompt:
+            with patch("app.ai.rag.RAG_PROMPT") as mock_prompt:
                 mock_prompt_or = MagicMock()
                 mock_prompt.__or__ = MagicMock(return_value=mock_prompt_or)
                 mock_prompt_or_or = MagicMock()

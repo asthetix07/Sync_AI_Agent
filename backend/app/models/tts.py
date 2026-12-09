@@ -5,7 +5,7 @@ Pydantic schemas for TTS and voice preference endpoints.
 from typing import Optional
 from pydantic import BaseModel, Field, field_validator
 
-from app.core.tts import SUPPORTED_VOICES
+from app.ai.tts import SUPPORTED_VOICES
 
 
 def _validate_voice_value(v: str) -> str:

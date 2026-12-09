@@ -15,8 +15,9 @@ from langchain_core.documents import Document
 from sqlalchemy import text as sql_text
 
 from app.db.vector_store import VectorStore
-from app.db.postgres import SessionLocal, Collection, Embedding
-from app.core.key_pool import gemini_key_pool
+from app.db.models import Collection, Embedding
+from app.db.session import SessionLocal
+from app.services.key_pool import gemini_key_pool
 from app.config import settings
 from app.utils.logger import logger
 

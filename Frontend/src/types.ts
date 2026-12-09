@@ -5,6 +5,8 @@ export interface Message {
   role: "user" | "assistant";
   content: string;
   timestamp: number;
+  /** Original prompt for a completed assistant answer. */
+  query?: string;
 }
 
 export interface ChatSession {

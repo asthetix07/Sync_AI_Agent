@@ -7,7 +7,7 @@ with mocked dependencies.
 from unittest.mock import patch
 import uuid
 
-from app.core.agent import (
+from app.ai.agent import (
     _get_chat_llm,
     _get_classifier_llm,
     _get_rag_llm,
@@ -16,7 +16,7 @@ from app.core.agent import (
     _build_system_prompt,
     _trim_history,
 )
-from app.core.memory import memory
+from app.ai.memory import memory
 from app.config import settings
 
 
@@ -25,7 +25,7 @@ def test_get_chat_llm_openrouter_default(monkeypatch):
     import importlib
     import app.config
     importlib.reload(app.config)
-    with patch("app.core.agent.openrouter_key_pool") as mock_pool:
+    with patch("app.ai.agent.openrouter_key_pool") as mock_pool:
         mock_pool.get_key.return_value = "test-openrouter-key"
         llm = _get_chat_llm()
         assert llm is not None
@@ -34,7 +34,7 @@ def test_get_chat_llm_openrouter_default(monkeypatch):
 
 def test_get_chat_llm_ignores_provider(monkeypatch):
     """provider argument is accepted but ignored — OpenRouter is sole provider."""
-    with patch("app.core.agent.openrouter_key_pool") as mock_pool:
+    with patch("app.ai.agent.openrouter_key_pool") as mock_pool:
         mock_pool.get_key.return_value = "test-openrouter-key"
         llm = _get_chat_llm(provider="openrouter")
         assert llm is not None
@@ -43,7 +43,7 @@ def test_get_chat_llm_ignores_provider(monkeypatch):
 
 def test_get_classifier_llm_temperature_zero():
     """Classifier LLM should use temperature=0."""
-    with patch("app.core.agent.openrouter_key_pool") as mock_pool:
+    with patch("app.ai.agent.openrouter_key_pool") as mock_pool:
         mock_pool.get_key.return_value = "test-openrouter-key"
         llm = _get_classifier_llm()
         assert llm.temperature == 0
@@ -51,7 +51,7 @@ def test_get_classifier_llm_temperature_zero():
 
 def test_get_rag_llm_temperature_03():
     """RAG LLM should use temperature=0.3."""
-    with patch("app.core.agent.openrouter_key_pool") as mock_pool:
+    with patch("app.ai.agent.openrouter_key_pool") as mock_pool:
         mock_pool.get_key.return_value = "test-openrouter-key"
         llm = _get_rag_llm()
         assert llm.temperature == 0.3
@@ -97,7 +97,7 @@ def test_trim_history_drops_leading_ai():
 
 def test_rewrite_query_falls_back_on_error():
     """A failed rewrite preserves the original PDF query."""
-    with patch("app.core.agent._get_chat_llm", side_effect=Exception("LLM down")):
+    with patch("app.ai.agent._get_chat_llm", side_effect=Exception("LLM down")):
         result = _plan_document_search("what is the weather?", [])
         assert result == DocumentSearchPlan("what is the weather?")
 

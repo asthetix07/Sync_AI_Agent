@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { session_id, message, provider, model } = rawBody as Record<
+    const { session_id, message, provider, model, previous_answer } = rawBody as Record<
       string,
       unknown
     >;
@@ -53,6 +53,12 @@ export async function POST(req: NextRequest) {
       session_id: session_id.trim(),
       message,
     };
+    if (previous_answer !== undefined) {
+      if (typeof previous_answer !== "string" || !previous_answer.length) {
+        return NextResponse.json({ error: "Invalid previous answer" }, { status: 400 });
+      }
+      payload.previous_answer = previous_answer;
+    }
     if (typeof provider === "string" && provider.trim()) {
       payload.provider = provider.trim();
     }
@@ -68,6 +74,7 @@ export async function POST(req: NextRequest) {
         ...(cookieHeader ? { Cookie: cookieHeader } : {}),
       },
       body: JSON.stringify(payload),
+      signal: req.signal,
     });
 
     if (!response.ok) {

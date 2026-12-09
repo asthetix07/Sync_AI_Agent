@@ -10,8 +10,8 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
-from app.core.dependencies import get_current_user
-from app.core.tts import clean_text_for_tts, pcm_to_wav, synthesize_speech
+from app.auth.dependencies import get_current_user
+from app.ai.tts import clean_text_for_tts, pcm_to_wav, synthesize_speech
 from app.main import app
 
 
@@ -73,8 +73,8 @@ def test_synthesize_speech_sends_exact_openrouter_payload(monkeypatch):
             captured["json"] = json
             return _MockResponse()
 
-    monkeypatch.setattr("app.core.tts.httpx.AsyncClient", _MockAsyncClient)
-    with patch("app.core.tts._get_tts_key_pool") as mock_pool:
+    monkeypatch.setattr("app.ai.tts.httpx.AsyncClient", _MockAsyncClient)
+    with patch("app.ai.tts._get_tts_key_pool") as mock_pool:
         mock_pool.return_value.count = 1
         mock_pool.return_value.get_key.return_value = "test-or-key"
 
@@ -151,9 +151,9 @@ def test_update_voice_preference_and_get_me():
     """PATCH /auth/preferences should persist voice and GET /auth/me should return it."""
     with _with_mock_user():
         with patch("app.main.create_tables", return_value=None):
-            with patch("auth.oauth.update_user_voice", return_value="sabrina") as mock_update:
-                with patch("auth.oauth.get_user_profile_picture", return_value=None):
-                    with patch("auth.oauth.get_user_voice", return_value="sabrina"):
+            with patch("app.api.auth.update_user_voice", return_value="sabrina") as mock_update:
+                with patch("app.api.auth.get_user_profile_picture", return_value=None):
+                    with patch("app.api.auth.get_user_voice", return_value="sabrina"):
                         client = TestClient(app)
                         patch_resp = client.patch("/auth/preferences", json={"voice": "Sabrina"})
                         me_resp = client.get("/auth/me")

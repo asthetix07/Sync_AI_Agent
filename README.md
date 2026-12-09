@@ -51,7 +51,7 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
 
 | Component | Technology | Description |
 |---|---|---|
-| **Backend Framework** | [FastAPI](https://fastapi.tiangolo.com/) (Python 3.10+) | Asynchronous, high-throughput REST API with automatic OpenAPI documentation. |
+| **Backend Framework** | [FastAPI](https://fastapi.tiangolo.com/) (Python 3.11+) | Asynchronous, high-throughput REST API with automatic OpenAPI documentation. |
 | **LLM Inference** | [OpenRouter](https://openrouter.ai/) | High-performance model completions (default: `nvidia/nemotron-3.5-super-vl:free`). |
 | **Embeddings** | [Google Gemini](https://ai.google.dev/) | High-accuracy embedding generation (`gemini-embedding-2`). |
 | **Vector DB & History** | [PostgreSQL](https://www.postgresql.org/) + [pgvector](https://github.com/pgvector/pgvector) | Unified relational database for vector storage, chat history, and user profiles. |
@@ -68,6 +68,7 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
 | Method | Endpoint | Description | Rate Limit |
 |---|---|---|---|
 | `POST` | `/chat` | Send a message; streams SSE text chunks (supports RAG and web search). | `20/min` |
+| `POST` | `/feedback` | Email a signed-in user’s selected question, answer, and suggestion. | `5/min` |
 | `POST` | `/upload-pdf` | Upload a PDF file to embed and store chunks into pgvector. | `5/min` |
 
 ### Session Management
@@ -96,8 +97,8 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
 ## 🚀 Getting Started
 
 ### Prerequisites
-- **Python 3.10+**
-- **Node.js 18+** & **npm**
+- **Python 3.11+**
+- **Node.js 22.13+ (22.x) or 24+** & **npm**
 - **PostgreSQL 14+** with `pgvector` enabled:
   ```sql
   CREATE EXTENSION IF NOT EXISTS vector;
@@ -124,15 +125,16 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
    ```
 
 3. **Install dependencies:**
+   On Linux, install PostgreSQL development headers and a C compiler if your platform builds the pinned PostgreSQL driver from source.
    ```bash
    pip install -r requirements.txt
    ```
 
 4. **Configure environment variables:**
    ```bash
-   cp .env.example .env
+   cp env.example .env
    ```
-   Fill in the necessary keys in `.env`:
+   Generate a signing secret with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Set it as `SECRET_KEY` in your local file. Create the database in `DATABASE_URL` and enable the vector extension in that database. Fill in the following settings:
    - `SECRET_KEY`, `ACCESS_TOKEN_EXPIRE_MINUTES`
    - `DATABASE_URL` (e.g., `postgresql://postgres:password@localhost:5432/sync_ai`)
    - `OPENROUTER_API_KEY` (or comma-separated `OPENROUTER_API_KEYS` for rotation)
@@ -141,20 +143,16 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
    - `GOOGLE_CLIENT_ID`
    - *(Optional)* `REDIS_URL`, `RESEND_API_KEY`, `CLOUDINARY_*`
 
+   To enable feedback email, configure `RESEND_API_KEY` for the verified sender domain `sync-ai.dev`. For local sign-in, add `http://localhost:3000` to the Google OAuth client’s authorized JavaScript origins.
+
 5. **Run the API server:**
    - **Development mode (auto-reload):**
      ```bash
      uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
      ```
-   - **Production mode (Gunicorn with Uvicorn workers):**
+   - **Production mode with four Uvicorn workers:**
      ```bash
-     gunicorn app.main:app \
-       -w 4 \
-       -k uvicorn.workers.UvicornWorker \
-       --bind 0.0.0.0:8000 \
-       --timeout 120 \
-       --graceful-timeout 30 \
-       --access-logfile -
+     uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
      ```
 
 6. **Verify the server:**
@@ -162,6 +160,7 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
    - Health Status: [http://localhost:8000/health](http://localhost:8000/health)
 
 7. **Run backend tests:**
+   Point `DATABASE_URL` at a disposable pgvector database. Start the API once to initialize its tables before running the suite.
    ```bash
    pytest
    ```
@@ -177,13 +176,13 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
 
 2. **Install dependencies:**
    ```bash
-   npm install
+   npm ci
    ```
 
 3. **Configure environment variables:**
-   Create a `.env.local` file:
+   Copy `env.example` to `.env.local` and enter the same Google client ID as the backend:
    ```env
-   NEXT_PUBLIC_API_URL=http://localhost:8000
+   BACKEND_BASE_URL=http://localhost:8000
    NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
    ```
 
@@ -202,7 +201,7 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
 - [ ] **CORS Origins:** Configure `BACKEND_CORS_ORIGINS=["https://yourdomain.com"]` in `.env`.
 - [ ] **API Key Rotation:** Provide comma-separated keys for `OPENROUTER_API_KEYS` and `GEMINI_API_KEYS` to prevent rate limiting.
 - [ ] **Distributed Rate Limiting:** Configure `REDIS_URL` to share rate-limit buckets across multiple Uvicorn worker processes.
-- [ ] **Database Connection Pool:** Tune `pool_size` (default: 10) and `max_overflow` (default: 20) in `app/db/postgres.py` according to database server capacity.
+- [ ] **Database Connection Pool:** Tune `pool_size` (default: 10) and `max_overflow` (default: 20) in `app/db/session.py` according to database server capacity.
 
 ---
 

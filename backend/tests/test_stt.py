@@ -9,9 +9,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.stt import router
-from app.core.dependencies import get_current_user
-from app.core.rate_limit import limiter
-from app.core.stt import MAX_WAV_BYTES
+from app.auth.dependencies import get_current_user
+from app.services.rate_limit import limiter
+from app.ai.stt import MAX_WAV_BYTES
 
 
 @pytest.fixture
@@ -57,7 +57,7 @@ def test_transcribe(client, status, payload, expected):
     client.app.dependency_overrides[get_current_user] = lambda: {"sub": "reader"}
     audio = recording()
     with (
-        patch("app.core.stt.openrouter_key_pool") as pool,
+        patch("app.ai.stt.openrouter_key_pool") as pool,
         patch("httpx.AsyncClient.post", new_callable=AsyncMock) as provider,
     ):
         pool.get_key.return_value = "test-key"

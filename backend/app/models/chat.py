@@ -11,6 +11,7 @@ class ChatRequest(BaseModel):
     """Request body for POST /chat"""
     session_id: str = Field(..., description="Unique conversation session identifier (must be a valid UUID)")
     message: str = Field(..., min_length=1, description="User message")
+    previous_answer: str | None = Field(default=None, min_length=1)
     provider: Optional[str] = Field(
         default=None,
         description="LLM provider: 'openrouter'. Defaults to server config (LLM_PROVIDER).",
@@ -61,6 +62,19 @@ class ChatRequest(BaseModel):
         if not v or v.lower() in ("default", "none"):
             return None
         return v
+
+
+class FeedbackRequest(BaseModel):
+    query: str = Field(min_length=1)
+    response: str = Field(min_length=1)
+    suggestion: str = Field(min_length=1, max_length=100)
+
+    @field_validator("query", "response", "suggestion")
+    @classmethod
+    def require_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Text is required")
+        return value
 
 
 class ChatResponse(BaseModel):

@@ -9,7 +9,7 @@ import {
   safeErrorMessage,
 } from "@/lib/server-proxy";
 
-const MAX_PDF_BYTES = 10 * 1024 * 1024;
+import { MAX_PDF_BYTES, pdfUploadError } from "@/lib/pdf-upload";
 
 /**
  * POST /api/upload-pdf
@@ -35,17 +35,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!(file instanceof File) || !file.name.toLowerCase().endsWith(".pdf")) {
+    if (!(file instanceof File)) {
       return NextResponse.json(
         { error: "Only PDF files are accepted" },
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
-    if (file.size === 0 || file.size > MAX_PDF_BYTES) {
+    const error = pdfUploadError(file);
+    if (error) {
       return NextResponse.json(
-        { error: "PDF file size must be between 1 byte and 10MB" },
-        { status: 400, headers: NO_STORE_HEADERS }
+        { error },
+        { status: file.size > MAX_PDF_BYTES ? 413 : 400, headers: NO_STORE_HEADERS }
       );
     }
 

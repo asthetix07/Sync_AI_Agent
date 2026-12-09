@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono } from "next/font/google";
-import GoogleAuthProvider from "@/components/GoogleAuthProvider";
-import { ThemeProvider } from "@/components/ThemeProvider";
+import GoogleAuthProvider from "@/components/providers/GoogleAuthProvider";
+import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 

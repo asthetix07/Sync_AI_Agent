@@ -107,7 +107,7 @@ def test_get_database_url_fallback_postgre(monkeypatch):
     # Remove DATABASE_URL
     monkeypatch.delenv("DATABASE_URL", raising=False)
 
-    s = Settings()
+    s = Settings(_env_file=None)
     assert s.get_database_url() == "postgresql://secondary/test"
 
 

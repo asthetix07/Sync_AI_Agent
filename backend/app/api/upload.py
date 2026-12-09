@@ -13,10 +13,12 @@ from app.models.upload import UploadResponse
 from app.ingestion.loader import load_pdf
 from app.ingestion.chunker import chunk_documents
 from app.ingestion.embedder import embed_and_store
-from app.core.dependencies import get_current_user
-from app.core.rate_limit import limiter
+from app.auth.dependencies import get_current_user
+from app.services.rate_limit import limiter
 from app.db.postgres import register_session_owner
 from app.utils.logger import logger
+
+MAX_PDF_BYTES = 10 * 1024 * 1024
 
 router = APIRouter(tags=["Upload"])
 
@@ -42,6 +44,9 @@ async def upload_pdf(
     user_id = user.get("sub", "unknown")
     logger.info(f"POST /upload-pdf — session={session_id[:8]}..., file={file.filename}, user={user_id[:8]}...")
 
+    if file.size is not None and file.size > MAX_PDF_BYTES:
+        raise HTTPException(413, "Choose a PDF of 10 MB or less.")
+
     # Register session ownership (idempotent)
     try:
         UUID(session_id)
@@ -52,7 +57,9 @@ async def upload_pdf(
     except PermissionError:
         raise HTTPException(status_code=403, detail="You do not have access to this session")
 
-    file_bytes = await file.read()
+    file_bytes = await file.read(MAX_PDF_BYTES + 1)
+    if len(file_bytes) > MAX_PDF_BYTES:
+        raise HTTPException(413, "Choose a PDF of 10 MB or less.")
 
     if len(file_bytes) == 0:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")

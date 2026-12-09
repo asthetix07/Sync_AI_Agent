@@ -7,7 +7,7 @@ import uuid
 from unittest.mock import patch, MagicMock
 from fastapi.testclient import TestClient
 from app.main import app
-from app.core.dependencies import get_current_user
+from app.auth.dependencies import get_current_user
 
 
 class _MockChunk:
@@ -47,18 +47,18 @@ def test_health_check():
 
 def test_chat_returns_response():
     """Verify the chat endpoint returns a valid response stream."""
-    with patch("app.core.agent.memory") as mock_memory:
+    with patch("app.ai.agent.memory") as mock_memory:
         mock_memory.get_messages.return_value = []
         mock_memory.add_user_message = MagicMock()
         mock_memory.add_ai_message = MagicMock()
 
-        with patch("app.core.agent.session_has_documents", return_value=False):
-            with patch("app.core.rag.get_rag_docs", return_value=[]):
-                with patch("app.core.agent._get_classifier_llm") as mock_cls:
+        with patch("app.ai.agent.session_has_documents", return_value=False):
+            with patch("app.ai.rag.get_rag_docs", return_value=[]):
+                with patch("app.ai.agent._get_classifier_llm") as mock_cls:
                     mock_cls.return_value.invoke.return_value = MagicMock(
                         content='{"intent": "direct_answer", "rewritten_query": "", "confidence": 0.9}'
                     )
-                    with patch("app.core.agent._get_chat_llm") as mock_chat:
+                    with patch("app.ai.agent._get_chat_llm") as mock_chat:
                         mock_instance = MagicMock()
                         mock_instance.astream.return_value = _async_iter(["Hello! ", "I'm ", "Sync AI."])
                         mock_chat.return_value = mock_instance
@@ -92,18 +92,18 @@ def test_chat_rejects_invalid_session_id():
 
 def test_chat_with_provider_override():
     """Verify the chat endpoint accepts provider override."""
-    with patch("app.core.agent.memory") as mock_memory:
+    with patch("app.ai.agent.memory") as mock_memory:
         mock_memory.get_messages.return_value = []
         mock_memory.add_user_message = MagicMock()
         mock_memory.add_ai_message = MagicMock()
 
-        with patch("app.core.agent.session_has_documents", return_value=False):
-            with patch("app.core.rag.get_rag_docs", return_value=[]):
-                with patch("app.core.agent._get_classifier_llm") as mock_cls:
+        with patch("app.ai.agent.session_has_documents", return_value=False):
+            with patch("app.ai.rag.get_rag_docs", return_value=[]):
+                with patch("app.ai.agent._get_classifier_llm") as mock_cls:
                     mock_cls.return_value.invoke.return_value = MagicMock(
                         content='{"intent": "direct_answer", "rewritten_query": "", "confidence": 0.9}'
                     )
-                    with patch("app.core.agent._get_chat_llm") as mock_chat:
+                    with patch("app.ai.agent._get_chat_llm") as mock_chat:
                         mock_instance = MagicMock()
                         mock_instance.astream.return_value = _async_iter(["Response ", "from ", "Groq"])
                         mock_chat.return_value = mock_instance

@@ -6,7 +6,7 @@ Project context for Claude Code and developers when working on this repository. 
 
 ```
 sync_ai/
-  backend/            FastAPI + LangChain Python service (Python 3.10+)
+  backend/            FastAPI + LangChain Python service (Python 3.11+)
     app/main.py          — app entry point, routers, middleware, /health, lifespan
     app/config.py        — Pydantic Settings (DATABASE_URL, API keys, models, security)
     app/api/             — chat.py, session.py, upload.py
@@ -19,10 +19,10 @@ sync_ai/
     app/utils/           — logger.py, exceptions.py, email.py, cloudinary_service.py
     auth/                — oauth.py (Google OAuth, token refresh, profile pictures)
     tests/               — 10 pytest test suites (60 unit & integration tests)
-    .env / .env.example  — runtime configuration (NOT committed)
+    .env / env.example   — local configuration and tracked setup template
     pyproject.toml       — project config, ruff, mypy, pytest settings
     requirements.txt     — pinned Python dependencies
-  Frontend/           Next.js 16 + TypeScript + Tailwind CSS 4 (Node 18+)
+  Frontend/           Next.js 16 + TypeScript + Tailwind CSS 4 (Node 22.13+ (22.x) or 24+)
     src/app/            — App Router pages + API routes (auth, chat, layout)
     src/components/     — ChatView, ChatInput, Sidebar, SettingsModal, etc.
     src/lib/api.ts      — frontend API client
@@ -38,7 +38,7 @@ python -m venv .venv
 .venv\Scripts\activate            # Windows (PowerShell)
 # or source .venv/bin/activate    # Linux/macOS
 pip install -r requirements.txt
-cp .env.example .env              # configure keys
+cp env.example .env              # configure keys
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 - **Interactive OpenAPI Docs:** http://localhost:8000/docs (disabled when `COOKIE_SECURE=true`)
@@ -46,8 +46,8 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ### Frontend (from `Frontend/`):
 ```bash
-npm install
-# Configure .env.local with NEXT_PUBLIC_API_URL and NEXT_PUBLIC_GOOGLE_CLIENT_ID
+npm ci
+# Configure .env.local with BACKEND_BASE_URL and NEXT_PUBLIC_GOOGLE_CLIENT_ID
 npm run dev                       # http://localhost:3000
 ```
 
@@ -81,7 +81,7 @@ See `backend/app/config.py` (`Settings` class):
 | `COOKIE_SECURE` | No | Set `True` in production for HTTPS-only cookies |
 | `COOKIE_DOMAIN` | No | Scope cookies to production domain if needed |
 | `REDIS_URL` | No | Optional Redis URI (`redis://localhost:6379`) for distributed rate limiting |
-| `RESEND_API_KEY` | No | Resend API key for transactional emails (welcome emails) |
+| `RESEND_API_KEY` | No | Resend API key for welcome and feedback emails |
 | `CLOUDINARY_CLOUD_NAME`, `_API_KEY`, `_API_SECRET` | No | Cloudinary credentials for user profile picture uploads |
 
 ## Key Architecture & Core Subsystems

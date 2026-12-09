@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from app.core.dependencies import get_current_user
-from app.core.rate_limit import limiter
-from app.core.stt import MAX_WAV_BYTES, transcribe_recording
+from app.auth.dependencies import get_current_user
+from app.services.rate_limit import limiter
+from app.ai.stt import MAX_WAV_BYTES, transcribe_recording
 
 router = APIRouter(tags=["Speech to text"])
 

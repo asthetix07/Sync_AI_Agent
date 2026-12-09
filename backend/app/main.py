@@ -21,12 +21,12 @@ from app.config import settings
 from app.db.postgres import create_tables, engine
 from app.utils.exceptions import global_exception_handler
 from app.utils.logger import logger
-from auth import oauth
+from app.api import auth
 
 # ── Rate Limiting ─────────────────────────────────────────
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from app.core.rate_limit import limiter
+from app.services.rate_limit import limiter
 
 
 # ── Lifespan handler ──────────────────────────────────────
@@ -134,6 +134,8 @@ app.add_middleware(
 async def limit_request_size(request: Request, call_next):
     """Reject requests larger than 10 MB to prevent DoS via oversized payloads."""
     max_size = 10 * 1024 * 1024  # 10 MB
+    if request.url.path == "/upload-pdf":
+        max_size = upload.MAX_PDF_BYTES + 64 * 1024  # Allow multipart headers at the file limit.
     content_length = request.headers.get("content-length")
     if content_length and int(content_length) > max_size:
         return JSONResponse(
@@ -150,8 +152,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     """Log validation errors clearly to identify exactly which field failed."""
-    body = await request.body()
-    logger.error(f"Validation error on {request.method} {request.url.path}: {exc} | body={body.decode('utf-8', errors='replace')}")
+    logger.warning("Validation error on %s %s", request.method, request.url.path)
     return await request_validation_exception_handler(request, exc)
 
 app.add_exception_handler(Exception, global_exception_handler)
@@ -162,7 +163,7 @@ app.include_router(upload.router)
 app.include_router(session.router)
 app.include_router(tts.router)
 app.include_router(stt.router)
-app.include_router(oauth.router)
+app.include_router(auth.router)
 
 
 # ── Health check with dependency status ──────────────────

@@ -7,7 +7,7 @@ import uuid
 from unittest.mock import patch, MagicMock
 from fastapi.testclient import TestClient
 from app.main import app
-from app.core.dependencies import get_current_user
+from app.auth.dependencies import get_current_user
 
 app.dependency_overrides[get_current_user] = lambda: {
     "sub": "test-user-openid",

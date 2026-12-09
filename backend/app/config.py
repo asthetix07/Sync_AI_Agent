@@ -13,7 +13,7 @@ Configuration unification (refactor):
   - EMBEDDING_DIMENSION derived from the embedding model (no more hardcoded 768).
 """
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from functools import lru_cache
 from pathlib import Path
@@ -25,7 +25,7 @@ BACKEND_ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
 class Settings(BaseSettings):
     # ── Security / JWT ────────────────────────────────────
-    secret_key: str  # REQUIRED — used for JWT signing, must be in .env
+    secret_key: str = Field(min_length=1)  # REQUIRED — used for JWT signing, must be in .env
     algorithm: str = "HS256"
     access_token_expire_minutes: int  # Set in .env — e.g. 10080 for 7 days
 

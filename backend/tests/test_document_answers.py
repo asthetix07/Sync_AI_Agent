@@ -8,7 +8,7 @@ import pytest
 from langchain_core.documents import Document
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
-from app.core import agent, rag, rerank, tools
+from app.ai import agent, rag, rerank, tools
 
 
 def test_rate_limited_reranker_falls_back_and_preserves_passage_id(monkeypatch):
