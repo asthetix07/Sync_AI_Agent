@@ -23,8 +23,8 @@ export default function PdfCitationDialog({ sessionId, passageId, onClose }: {
 
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby="pdf-citation-title"
-      className="m-auto w-[min(32rem,90vw)] max-h-[80dvh] overflow-auto rounded-xl p-5 shadow-xl backdrop:bg-black/50"
-      style={{ background: "var(--color-bg-primary)", color: "var(--color-text-primary)" }}>
+      className="m-auto w-[min(32rem,90vw)] max-h-[80dvh] overflow-auto rounded-2xl p-6 glass-modal backdrop:bg-black/60 backdrop:backdrop-blur-md"
+      style={{ color: "var(--color-text-primary)" }}>
       <div className="flex items-start justify-between gap-4">
         <h2 id="pdf-citation-title" className="font-semibold break-words min-w-0">
           {passage?.filename ?? "PDF citation"}{passage?.page != null && ` · Page ${passage.page}`}

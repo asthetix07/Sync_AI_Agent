@@ -108,7 +108,7 @@ export default function HomeView({ onSend, onUploadPdf, isLoggedIn }: HomeViewPr
               background: "var(--color-accent-drop)",
             }}
           >
-            <div className="px-6 py-4 rounded-2xl glass-panel text-sm font-medium" style={{ color: "var(--color-text-primary)" }}>
+            <div className="px-6 py-4 rounded-2xl glass-modal text-sm font-medium" style={{ color: "var(--color-text-primary)" }}>
               Drop PDF to start a document chat
             </div>
           </motion.div>
@@ -122,7 +122,7 @@ export default function HomeView({ onSend, onUploadPdf, isLoggedIn }: HomeViewPr
             initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
-            className="fixed top-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl glass-panel text-xs font-medium !border-rose-500/45"
+            className="fixed top-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl glass-modal text-xs font-medium !border-rose-500/45"
             style={{ color: "var(--color-red-text-hover)" }}
             role="status"
           >

@@ -300,8 +300,33 @@ export default function ChatLayout({
       const controller = new AbortController();
       abortControllersRef.current.set(sessionId, controller);
 
-      const aiMsgId = previous?.id ?? uuidv4();
+      const aiMsgId = uuidv4();
       let streamContent = "";
+
+      if (previous) {
+        setSessions((prev) =>
+          prev.map((s) =>
+            s.id === sessionId
+              ? {
+                  ...s,
+                  messages: s.messages.filter((m) => m.id !== previous.id),
+                  updatedAt: Date.now(),
+                }
+              : s
+          )
+        );
+      }
+
+      const restorePrevious = () => {
+        if (!previous) return;
+        setSessions((prev) =>
+          prev.map((s) => {
+            if (s.id !== sessionId) return s;
+            if (s.messages.some((m) => m.id === previous.id)) return s;
+            return { ...s, messages: [...s.messages, previous], updatedAt: Date.now() };
+          })
+        );
+      };
 
       try {
         await sendMessage(
@@ -309,7 +334,6 @@ export default function ChatLayout({
           prompt,
           (chunk) => {
             streamContent += chunk;
-            if (previous) return;
             setSessions((prev) =>
               prev.map((s) => {
                 if (s.id !== sessionId) return s;
@@ -344,14 +368,22 @@ export default function ChatLayout({
             ...s,
             messages: s.messages.map(m => m.id === aiMsgId ? { ...m, content: streamContent, query: prompt } : m),
           }));
+        } else {
+          restorePrevious();
         }
       } catch (err: unknown) {
-        if (err instanceof Error && err.name === "AbortError") return;
+        if (err instanceof Error && err.name === "AbortError") {
+          restorePrevious();
+          return;
+        }
         if (process.env.NODE_ENV === "development") {
           console.error("Chat error:", err);
         }
 
-        if (previous) throw err;
+        if (previous) {
+          restorePrevious();
+          throw err;
+        }
         const errMsgText = "\n\n*[Connection error - lost contact with server]*";
 
         setSessions((prev) =>

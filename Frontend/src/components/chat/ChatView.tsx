@@ -383,7 +383,7 @@ export default function ChatView({
               background: "var(--color-accent-drop)",
             }}
           >
-            <div className="px-6 py-4 rounded-2xl glass-panel text-sm font-medium" style={{ color: "var(--color-text-primary)" }}>
+            <div className="px-6 py-4 rounded-2xl glass-modal text-sm font-medium" style={{ color: "var(--color-text-primary)" }}>
               Drop PDF to attach to this chat
             </div>
           </motion.div>
@@ -704,7 +704,7 @@ export default function ChatView({
                 transition={{ duration: 0.2 }}
                 onClick={() => scrollToBottom(true)}
                 aria-label="Scroll to bottom"
-                className="absolute -top-12 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors z-20 glass-panel"
+                className="absolute -top-12 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors z-20 glass-modal"
                 style={{
                   color: "var(--color-text-primary)",
                 }}
@@ -725,9 +725,8 @@ export default function ChatView({
                 whileTap={{ scale: 0.96, y: 0 }}
                 transition={{ type: "spring", stiffness: 400, damping: 25 }}
                 onClick={onStop}
-                className="flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all cursor-pointer glass-pill"
+                className="flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all cursor-pointer glass-modal"
                 style={{
-                  borderColor: "var(--glass-border-vibrant)",
                   color: "var(--color-text-primary)",
                 }}
               >
@@ -746,9 +745,8 @@ export default function ChatView({
                     showToast("error", error instanceof Error ? error.message : "Could not regenerate this reply.");
                   })}
                   disabled={!isLoggedIn}
-                  className="flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed glass-pill"
+                  className="flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed glass-modal"
                   style={{
-                    borderColor: "var(--glass-border-vibrant)",
                     color: "var(--color-text-primary)",
                   }}
                 >
@@ -785,11 +783,7 @@ export default function ChatView({
               exit={{ opacity: 0, scale: 0.94, y: 12 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-2xl p-6 glass-panel space-y-4"
-              style={{
-                background: "var(--glass-drawer-bg)",
-                borderColor: "var(--glass-border-vibrant)",
-              }}
+              className="w-full max-w-md rounded-2xl p-6 glass-modal space-y-4"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
@@ -876,7 +870,7 @@ export default function ChatView({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl text-xs font-medium glass-panel ${
+            className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl text-xs font-medium glass-modal ${
               toast.type === "success"
                 ? "!border-emerald-500/45"
                 : "!border-rose-500/45"

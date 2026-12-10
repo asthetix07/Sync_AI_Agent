@@ -90,11 +90,7 @@ export default function SignupDialog({ isOpen, onClose, onSuccess }: SignupDialo
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl p-8 relative overflow-hidden glass-panel"
-        style={{
-          background: 'var(--glass-drawer-bg)',
-          borderColor: 'var(--glass-border-vibrant)',
-        }}
+        className="w-full max-w-md rounded-2xl p-8 relative overflow-hidden glass-modal"
       >
         <button 
           onClick={onClose} 

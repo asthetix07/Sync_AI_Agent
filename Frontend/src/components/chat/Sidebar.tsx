@@ -508,7 +508,7 @@ export default function Sidebar({
             exit={{ opacity: 0, scale: 0.92, y: 12 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             onClick={(e) => e.stopPropagation()}
-            className="w-[340px] rounded-2xl p-6 glass-panel"
+            className="w-[340px] rounded-2xl p-6 glass-modal"
           >
             <h3
               className="text-base font-semibold mb-1"
@@ -565,7 +565,7 @@ export default function Sidebar({
             exit={{ opacity: 0, scale: 0.92, y: 12 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             onClick={(e) => e.stopPropagation()}
-            className="w-[340px] rounded-2xl p-6 glass-panel"
+            className="w-[340px] rounded-2xl p-6 glass-modal"
           >
             <div className="flex items-center gap-2 mb-1">
               <img src="/Delete.svg" alt="Delete" className="w-[18px] h-[18px]" />

@@ -21,7 +21,7 @@ from app.config import get_settings
 from app.utils.logger import logger
 
 FROM_EMAIL = "Sync AI <welcome@sync-ai.dev>"
-FEEDBACK_FROM_EMAIL = "suggestion@sync-ai.dev"
+FEEDBACK_FROM_EMAIL = "Sync AI <suggestion@sync-ai.dev>"
 FEEDBACK_TO_EMAILS = ["am7348654@gmail.com"]
 RESEND_EMAILS_URL = "https://api.resend.com/emails"
 

@@ -183,14 +183,10 @@ export default function ChatInput({
                 aria-modal="true"
                 aria-label="Voice recording"
               >
-                {/* Centered Horizontal Modal (styled like the glass chat drawer) */}
+                {/* Centered Horizontal Modal (styled identically to all modals) */}
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="pointer-events-auto relative max-w-[92vw] rounded-full px-5 sm:px-7 py-3.5 flex items-center justify-between gap-4 sm:gap-5 overflow-hidden glass-drawer"
-                  style={{
-                    border: "1px solid var(--glass-border-vibrant)",
-                    boxShadow: "var(--glass-highlight), var(--glass-shadow)",
-                  }}
+                  className="pointer-events-auto relative max-w-[92vw] rounded-full px-5 sm:px-7 py-3.5 flex items-center justify-between gap-4 sm:gap-5 overflow-hidden glass-modal"
                 >
                   {/* Subtle accent glow orbs matching the chat panel */}
                   <div
@@ -271,7 +267,7 @@ export default function ChatInput({
             className="flex justify-center mb-2.5"
           >
             <div
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-pill text-xs font-medium ${
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-modal text-xs font-medium ${
                 fileNotice ? "!border-rose-500/45" : ""
               }`}
               style={{

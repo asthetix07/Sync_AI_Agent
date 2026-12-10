@@ -113,13 +113,16 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
    cd backend
    ```
 
-2. **Create and activate a virtual environment:**
-   ```bash
-   # Windows (PowerShell)
-   python -m venv .venv
-   .venv\Scripts\activate
+2. **Create and activate a virtual environment for your shell.**
 
-   # Linux / macOS
+   Windows PowerShell:
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   ```
+
+   Linux or macOS:
+   ```bash
    python3 -m venv .venv
    source .venv/bin/activate
    ```
@@ -127,7 +130,7 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
 3. **Install dependencies:**
    On Linux, install PostgreSQL development headers and a C compiler if your platform builds the pinned PostgreSQL driver from source.
    ```bash
-   pip install -r requirements.txt
+   python -m pip install -r requirements.txt
    ```
 
 4. **Configure environment variables:**
@@ -142,6 +145,12 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
    - `SERPER_API_KEY` (for Google search grounding)
    - `GOOGLE_CLIENT_ID`
    - *(Optional)* `REDIS_URL`, `RESEND_API_KEY`, `CLOUDINARY_*`
+
+   For a fresh local PostgreSQL instance with pgvector installed, run the following once using a role with permission to create the database and extension. The database name and role match the template. Use that role’s password in `DATABASE_URL`.
+   ```bash
+   createdb -h localhost -U postgres sync_ai
+   psql -h localhost -U postgres -d sync_ai -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
+   ```
 
    To enable feedback email, configure `RESEND_API_KEY` for the verified sender domain `sync-ai.dev`. For local sign-in, add `http://localhost:3000` to the Google OAuth client’s authorized JavaScript origins.
 
@@ -160,18 +169,19 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
    - Health Status: [http://localhost:8000/health](http://localhost:8000/health)
 
 7. **Run backend tests:**
-   Point `DATABASE_URL` at a disposable pgvector database. Start the API once to initialize its tables before running the suite.
+   From `backend/` with the virtual environment active, point `DATABASE_URL` at a disposable database with the vector extension enabled. Initialize the same tables used at API startup, then run the suite:
    ```bash
-   pytest
+   python -c "from app.db.session import create_tables; create_tables()"
+   python -m pytest
    ```
 
 ---
 
 ### 💻 2. Frontend Setup
 
-1. **Navigate to the frontend directory:**
+1. **Leave the backend running and open a second terminal at the repository root:**
    ```bash
-   cd ../Frontend
+   cd Frontend
    ```
 
 2. **Install dependencies:**
@@ -181,6 +191,9 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
 
 3. **Configure environment variables:**
    Copy `env.example` to `.env.local` and enter the same Google client ID as the backend:
+   ```bash
+   cp env.example .env.local
+   ```
    ```env
    BACKEND_BASE_URL=http://localhost:8000
    NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com

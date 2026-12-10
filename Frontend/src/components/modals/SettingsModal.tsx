@@ -348,11 +348,7 @@ export default function SettingsModal({
             exit={{ opacity: 0, scale: 0.94, y: 12 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[90vh] rounded-2xl overflow-hidden flex flex-col relative glass-panel"
-            style={{
-              background: "var(--glass-drawer-bg)",
-              borderColor: "var(--glass-border-vibrant)",
-            }}
+            className="w-full max-w-2xl max-h-[90vh] rounded-2xl overflow-hidden flex flex-col relative glass-modal"
           >
             {/* ── Modal Header ───────────────────────────────── */}
             <div
