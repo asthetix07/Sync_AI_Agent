@@ -39,12 +39,42 @@ class Settings(BaseSettings):
     # Gemini is used ONLY for embeddings (via pgvector_store batchEmbedContents).
     llm_provider: str = "openrouter"
 
-    # ── OpenRouter (sole chat/RAG provider) — supports multiple keys ──
-    openrouter_api_key: str = ""  # primary key (backward compat)
-    openrouter_api_keys: str = ""  # comma-separated for rotation
+    # ── Model selection (optional uppercase environment overrides) ──
+    # Chat, intent classification, query rewriting and RAG share the chat model.
     openrouter_chat_model: str = "nvidia/nemotron-3.5-super-vl:free"
     openrouter_rerank_model: str = "nvidia/nemotron-3.5-rerank-8b:free"
     openrouter_tts_model: str = "heygen/heygen-voice-1-turbo:free"
+    groq_stt_model: str = "whisper-large-v3-turbo"
+    embedding_model: str = "gemini-embedding-2"
+
+    # Speech model's mono 16-bit PCM output rate and voice IDs (default first).
+    tts_sample_rate: int = Field(default=44100, gt=0)
+    tts_voices: tuple[str, ...] = Field(default=(
+        "nadine", "tabitha", "bram", "gareth", "noelle",
+        "meredith", "sabrina", "lucian", "weston", "vincent",
+    ), min_length=1)
+
+    @property
+    def default_voice(self) -> str:
+        return self.tts_voices[0]
+
+    def resolve_voice(self, saved: str | None) -> str:
+        if saved and saved in self.tts_voices:
+            return saved
+        return self.default_voice
+
+    def validate_voice(self, value: str) -> str:
+        for voice in self.tts_voices:
+            if voice.casefold() == value.strip().casefold():
+                return voice
+        raise ValueError(f"Unsupported voice '{value}'. Allowed voices: {', '.join(self.tts_voices)}")
+
+    # ── OpenRouter (sole chat/RAG provider) — supports multiple keys ──
+    openrouter_api_key: str = ""  # primary key (backward compat)
+    openrouter_api_keys: str = ""  # comma-separated for rotation
+
+    # ── Groq (voice transcription) ─────────────────────────
+    groq_api_key: str = ""
 
     # ── Gemini (embeddings only) — supports multiple keys ──
     # Kept strictly for pgvector embedding generation; not used for chat.
@@ -72,7 +102,6 @@ class Settings(BaseSettings):
     vector_store_backend: str = "pgvector"
 
     # ── Embedding configuration ───────────────────────────
-    embedding_model: str = "gemini-embedding-2"
     # Dimension is derived from the model at runtime; this is a fallback
     # only used if the model's actual output dimension cannot be detected.
     embedding_dimension: int = 768

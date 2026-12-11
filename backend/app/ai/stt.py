@@ -1,13 +1,12 @@
-"""Transcribe the composer's mono PCM recording with Fish Audio on OpenRouter."""
+"""Transcribe the composer's mono PCM recording with Groq."""
 
-import base64
 import io
 import wave
 
 import httpx
 from fastapi import HTTPException
 
-from app.services.key_pool import openrouter_key_pool
+from app.config import settings
 
 MAX_FRAMES = 16000 * 120
 MAX_WAV_BYTES = 44 + MAX_FRAMES * 2
@@ -24,17 +23,16 @@ async def transcribe_recording(audio: bytes) -> str:
     except (EOFError, ValueError, wave.Error) as exc:
         raise HTTPException(400, "Invalid recording. Please record again.") from exc
 
-    if not openrouter_key_pool.count:
+    api_key = settings.groq_api_key.strip()
+    if not api_key:
         raise HTTPException(503, "Voice transcription is unavailable.")
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(90, connect=10)) as client:
             response = await client.post(
-                "https://openrouter.ai/api/v1/audio/transcriptions",
-                headers={"Authorization": f"Bearer {openrouter_key_pool.get_key()}"},
-                json={
-                    "model": "fish-audio/transcribe-2-pro:free",
-                    "input_audio": {"format": "wav", "data": base64.b64encode(audio).decode("ascii")},
-                },
+                "https://api.groq.com/openai/v1/audio/transcriptions",
+                headers={"Authorization": f"Bearer {api_key}"},
+                data={"model": settings.groq_stt_model, "response_format": "json"},
+                files={"file": ("recording.wav", audio, "audio/wav")},
             )
     except httpx.TimeoutException as exc:
         raise HTTPException(504, "Transcription timed out.") from exc

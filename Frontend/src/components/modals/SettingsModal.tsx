@@ -21,7 +21,7 @@ import {
   Play,
 } from "lucide-react";
 import { useTheme } from "@/components/providers/ThemeProvider";
-import { uploadProfilePicture, updateUserVoice } from "@/lib/api";
+import { uploadProfilePicture, updateUserVoice, type MeResponse } from "@/lib/api";
 import { playSynthesizedAudio, type AudioPlaybackHandle } from "@/lib/audio";
 import { isSafeImageUrl } from "@/lib/url";
 import MovingAudioWaves from "@/components/ui/MovingAudioWaves";
@@ -29,46 +29,12 @@ import MovingAudioWaves from "@/components/ui/MovingAudioWaves";
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  userProfile?: {
-    name: string | null;
-    email: string;
-    profile_url?: string | null;
-    voice?: string;
-  } | null;
+  userProfile?: MeResponse | null;
   onProfileUpdated?: (newProfileUrl: string) => void;
-  currentVoice?: string | null;
   onVoiceUpdated?: (newVoice: string) => void;
-  // AI settings
-  onAiSettingsChange?: (provider: "openrouter", model?: string) => void;
-  currentProvider?: "openrouter" | null;
-  currentModel?: string | null;
 }
 
 type TabType = "profile" | "general" | "model" | "voice";
-
-const VOICE_OPTIONS = [
-  { id: "nadine", label: "Nadine", isDefault: true },
-  { id: "tabitha", label: "Tabitha" },
-  { id: "bram", label: "Bram" },
-  { id: "gareth", label: "Gareth" },
-  { id: "noelle", label: "Noelle" },
-  { id: "meredith", label: "Meredith" },
-  { id: "sabrina", label: "Sabrina" },
-  { id: "lucian", label: "Lucian" },
-  { id: "weston", label: "Weston" },
-  { id: "vincent", label: "Vincent" },
-];
-
-const AI_MODELS = [
-  {
-    id: "openrouter-gemma",
-    provider: "openrouter" as const,
-    model: "nvidia/nemotron-3.5-super-vl:free",
-    name: "OpenRouter Gemma 4 26B",
-    description: "Chat completions via OpenRouter (sole provider)",
-    default: true,
-  },
-];
 
 const EFFORT_LEVELS = [
   { id: "low" as const, label: "Low Effort", temperature: 0.3, description: "Fast, concise responses" },
@@ -76,23 +42,12 @@ const EFFORT_LEVELS = [
   { id: "high" as const, label: "High Effort", temperature: 1.0, description: "More creative, detailed responses" },
 ];
 
-function resolveModelId(modelProp?: string | null): string {
-  if (modelProp) {
-    const match = AI_MODELS.find((m) => m.id === modelProp || m.model === modelProp);
-    if (match) return match.id;
-  }
-  return AI_MODELS.find((m) => m.default)?.id ?? "openrouter-gemma";
-}
-
 export default function SettingsModal({
   isOpen,
   onClose,
   userProfile,
   onProfileUpdated,
-  currentVoice,
   onVoiceUpdated,
-  onAiSettingsChange,
-  currentModel,
 }: SettingsModalProps) {
   const { theme, setTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<TabType>("profile");
@@ -107,8 +62,6 @@ export default function SettingsModal({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // AI settings state
-  const [modelOverride, setModelOverride] = useState<string | null>(null);
-  const selectedModel = modelOverride ?? resolveModelId(currentModel);
   const [effortLevel, setEffortLevel] = useState<"low" | "medium" | "high">(() => {
     if (typeof window === "undefined") return "medium";
     try {
@@ -126,7 +79,7 @@ export default function SettingsModal({
   });
 
   // Voice settings state
-  const resolvedCurrentVoice = currentVoice || userProfile?.voice || "nadine";
+  const resolvedCurrentVoice = userProfile?.voice ?? "";
   const [selectedVoice, setSelectedVoice] = useState<string>(resolvedCurrentVoice);
   const [isSavingVoice, setIsSavingVoice] = useState(false);
   const [voiceSaveError, setVoiceSaveError] = useState<string | null>(null);
@@ -242,19 +195,6 @@ export default function SettingsModal({
     setAvatarError(false);
   }, [currentAvatarUrl]);
 
-  // Get the currently selected model config
-  const selectedModelConfig = AI_MODELS.find((m) => m.id === selectedModel);
-  const selectedProvider = selectedModelConfig?.provider ?? "openrouter";
-  const selectedModelName = selectedModelConfig?.model ?? "";
-
-  const handleSelectModel = (modelId: string) => {
-    setModelOverride(modelId);
-    const config = AI_MODELS.find((m) => m.id === modelId);
-    if (config && onAiSettingsChange) {
-      onAiSettingsChange(config.provider, config.model);
-    }
-  };
-
   const handleEffortChange = (level: "low" | "medium" | "high") => {
     setEffortLevel(level);
     // Effort maps to temperature; stored in localSettings for future use
@@ -300,9 +240,8 @@ export default function SettingsModal({
     previewAbortRef.current = controller;
 
     try {
-      const label = VOICE_OPTIONS.find((v) => v.id === selectedVoice)?.label ?? selectedVoice;
       const handle = await playSynthesizedAudio(
-        `Hello! I am ${label}, your Sync AI assistant voice.`,
+        `Hello! I am ${selectedVoice}, your Sync AI assistant voice.`,
         {
           voice: selectedVoice,
           signal: controller.signal,
@@ -716,82 +655,16 @@ export default function SettingsModal({
                       >
                         AI Model & Effort
                       </h3>
-                      <p
-                        className="text-xs"
-                        style={{ color: "var(--color-text-faint)" }}
-                      >
-                        Changes apply to new conversations immediately.
-                      </p>
                     </div>
 
-                    {/* Model Selection */}
-                    <div className="space-y-3">
-                      <label
-                        className="text-xs font-medium flex items-center gap-2"
-                        style={{ color: "var(--color-text-secondary)" }}
-                      >
+                    <div className="space-y-2">
+                      <p className="text-xs font-medium flex items-center gap-2" style={{ color: "var(--color-text-secondary)" }}>
                         <Cpu size={14} />
-                        <span>Model Provider</span>
-                      </label>
-
-                      <div className="space-y-2">
-                        {AI_MODELS.map((model) => {
-                          const isSelected = selectedModel === model.id;
-                          return (
-                            <div
-                              key={model.id}
-                              onClick={() => handleSelectModel(model.id)}
-                              className="p-3 rounded-xl flex items-center justify-between transition-all cursor-pointer group"
-                              style={{
-                                background:
-                                  isSelected
-                                    ? "var(--color-active-bg)"
-                                    : "var(--color-bg-tertiary)",
-                                border:
-                                  isSelected
-                                    ? "1px solid var(--color-accent)"
-                                    : "1px solid var(--color-border-primary)",
-                              }}
-                            >
-                              <div className="flex items-center gap-3">
-                                <div
-                                  className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
-                                    isSelected
-                                      ? "border-indigo-500 bg-indigo-500/20"
-                                      : "border-white/20"
-                                  }`}
-                                >
-                                  {isSelected && (
-                                    <div className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
-                                  )}
-                                </div>
-                                <div className="flex-1">
-                                  <span
-                                    className="text-xs font-medium"
-                                    style={{ color: "var(--color-text-primary)" }}
-                                  >
-                                    {model.name}
-                                  </span>
-                                  <p
-                                    className="text-[10px]"
-                                    style={{ color: "var(--color-text-faint)" }}
-                                  >
-                                    {model.description}
-                                  </p>
-                                </div>
-                                {model.default && (
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                    Default
-                                  </span>
-                                )}
-                                {isSelected && (
-                                  <CheckCircle size={14} style={{ color: "var(--color-accent)" }} />
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                        Chat model
+                      </p>
+                      <p className="text-sm break-all" style={{ color: "var(--color-text-primary)" }}>
+                        {userProfile?.chat_model ?? "Server default"}
+                      </p>
                     </div>
 
                     {/* Effort Level (Temperature) */}
@@ -853,18 +726,6 @@ export default function SettingsModal({
                       </div>
                     </div>
 
-                    {/* Confirmation indicator */}
-                    {selectedProvider && (
-                      <div className="p-3 rounded-xl flex items-center gap-2.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
-                        <CheckCircle size={14} className="shrink-0" />
-                        <span>
-                          AI settings saved:{" "}
-                          <span className="font-semibold">
-                            OpenRouter — {selectedModelName}
-                          </span>
-                        </span>
-                      </div>
-                    )}
                   </div>
                 )}
 
@@ -887,15 +748,15 @@ export default function SettingsModal({
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5">
-                      {VOICE_OPTIONS.map((voice) => {
-                        const isSelected = selectedVoice === voice.id;
-                        const isSaved = resolvedCurrentVoice === voice.id;
+                      {userProfile?.tts_voices?.map((voice) => {
+                        const isSelected = selectedVoice === voice;
+                        const isSaved = resolvedCurrentVoice === voice;
                         return (
                           <button
-                            key={voice.id}
+                            key={voice}
                             type="button"
                             onClick={() => {
-                              setSelectedVoice(voice.id);
+                              setSelectedVoice(voice);
                               setVoiceSaveSuccess(false);
                               setVoiceSaveError(null);
                             }}
@@ -925,11 +786,11 @@ export default function SettingsModal({
                                 className="text-xs font-medium"
                                 style={{ color: "var(--color-text-primary)" }}
                               >
-                                {voice.label}
+                                {voice.charAt(0).toUpperCase() + voice.slice(1)}
                               </span>
                             </div>
                             <div className="flex items-center gap-1.5">
-                              {voice.isDefault && (
+                              {voice === userProfile.tts_voices?.[0] && (
                                 <span className="px-1.5 py-0.5 rounded text-[9px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                                   Default
                                 </span>

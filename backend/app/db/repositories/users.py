@@ -1,6 +1,7 @@
 """User repository — CRUD helpers for Google OAuth user profiles, avatars, and voice preferences."""
 
 import app.db.session as db_session
+from app.config import settings
 from app.db.models import User
 
 
@@ -25,7 +26,7 @@ def upsert_user_data(
                 name=name,
                 email=email,
                 profile_url=profile_url,
-                voice="nadine",
+                voice=settings.default_voice,
             )
             db.add(user)
         else:
@@ -42,7 +43,7 @@ def upsert_user_data(
             "name": user.name,
             "email": user.email,
             "profile_url": user.profile_url,
-            "voice": user.voice or "nadine",
+            "voice": settings.resolve_voice(user.voice),
             "is_new_user": is_new_user,
         }
 
@@ -58,17 +59,15 @@ def get_user_by_openid(openid: str) -> dict | None:
             "name": user.name,
             "email": user.email,
             "profile_url": user.profile_url,
-            "voice": user.voice or "nadine",
+            "voice": settings.resolve_voice(user.voice),
         }
 
 
 def get_user_voice(openid: str) -> str:
-    """Return the user's saved TTS voice preference (defaults to 'nadine')."""
+    """Use the model's default if the user's saved voice is no longer available."""
     with db_session.SessionLocal() as db:
         user = db.query(User).filter(User.openid == openid).first()
-        if user and user.voice:
-            return user.voice
-        return "nadine"
+        return settings.resolve_voice(user.voice if user else None)
 
 
 def update_user_voice(openid: str, voice: str) -> str:

@@ -3,7 +3,6 @@ Chat API route — POST /chat
 Thin route handler — delegates all business logic to the agent.
 Now properly async to support concurrent users.
 Registers session ownership for user isolation.
-Passes provider/model selection from the request to the agent.
 """
 
 import asyncio
@@ -52,7 +51,6 @@ async def chat_endpoint(
     - If the session has uploaded PDFs, RAG is attempted first (hybrid search).
     - Otherwise, the agent uses smart intent routing (web search vs direct).
     - Streams response chunks to the caller using a StreamingResponse.
-    - Provider/model can be overridden per-request (openrouter).
     """
     user_id = user.get("sub", "unknown")
     provider = body.provider or None

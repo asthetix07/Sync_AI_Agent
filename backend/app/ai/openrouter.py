@@ -42,6 +42,7 @@ class ChatOpenRouter(BaseChatModel):
     model: str = Field(default=settings.openrouter_chat_model)
     temperature: float = Field(default=0.7)
     max_tokens: Optional[int] = Field(default=None)
+    request_timeout: float = Field(default=120.0, gt=0)
     top_p: Optional[float] = Field(default=None)
     api_key: Optional[str] = Field(default=None, exclude=True)
 
@@ -113,7 +114,7 @@ class ChatOpenRouter(BaseChatModel):
         if stop:
             payload["stop"] = stop
 
-        resp = httpx.post(_OPENROUTER_URL, headers=self._headers(), json=payload, timeout=120.0)
+        resp = httpx.post(_OPENROUTER_URL, headers=self._headers(), json=payload, timeout=self.request_timeout)
         resp.raise_for_status()
         data = resp.json()
 

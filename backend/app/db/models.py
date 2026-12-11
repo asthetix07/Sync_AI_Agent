@@ -24,12 +24,24 @@ Schema:
 import uuid as uuid_module
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, JSON, String, Text, func
+from sqlalchemy import CheckConstraint, Column, DateTime, ForeignKey, Integer, JSON, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.orm import relationship
 
 from app.config import settings
 from app.db.session import Base
+
+
+class GreetingBatch(Base):
+    """One anonymous batch shared by all workers, with a renewable refresh deadline."""
+
+    __tablename__ = "greeting_batch"
+    __table_args__ = (CheckConstraint("id = 1", name="greeting_batch_singleton"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=False)
+    greetings = Column(JSONB(none_as_null=True), nullable=True)
+    refresh_after = Column(DateTime(timezone=True), nullable=False)
+    refresh_token = Column(PG_UUID(as_uuid=True), nullable=True)
 
 
 class User(Base):
@@ -42,7 +54,7 @@ class User(Base):
     email = Column(String, nullable=False, index=True)
     name = Column(String, nullable=True)
     profile_url = Column(Text, nullable=True)
-    voice = Column(String, nullable=False, server_default="nadine", default="nadine")
+    voice = Column(String, nullable=False, server_default=settings.default_voice, default=settings.default_voice)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 

@@ -7,11 +7,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Code,
   Database,
-  Sparkles,
   FileText,
   Globe,
 } from "lucide-react";
 import ChatInput from "./ChatInput";
+import HomeGreeting from "./HomeGreeting";
 
 const SUGGESTIONS = [
   {
@@ -40,9 +40,11 @@ interface HomeViewProps {
   onSend: (message: string) => void;
   onUploadPdf?: (file: File) => void;
   isLoggedIn: boolean;
+  name?: string | null;
+  greetingVisit?: number;
 }
 
-export default function HomeView({ onSend, onUploadPdf, isLoggedIn }: HomeViewProps) {
+export default function HomeView({ onSend, onUploadPdf, isLoggedIn, name, greetingVisit }: HomeViewProps) {
   const [isDraggingPdf, setIsDraggingPdf] = useState(false);
   const [dropError, setDropError] = useState<string | null>(null);
   const dropErrorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -140,20 +142,7 @@ export default function HomeView({ onSend, onUploadPdf, isLoggedIn }: HomeViewPr
         transition={{ duration: 0.7, ease: "easeOut" }}
         className="w-full max-w-2xl px-6 pb-28 md:pb-36 text-center space-y-4 md:space-y-6 z-10"
       >
-        {/* Badge */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.85 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.15 }}
-          className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] uppercase tracking-[0.15em] font-bold glass-pill"
-          style={{
-            borderColor: "var(--glass-border-vibrant)",
-            color: "var(--color-text-badge)",
-          }}
-        >
-          <Sparkles size={12} className="text-indigo-400" />
-          RAG · Web Search · Memory
-        </motion.div>
+        <HomeGreeting key={greetingVisit} name={isLoggedIn ? name : null} />
 
         {/* Heading */}
         <h1 className="text-3xl md:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.15] text-center">

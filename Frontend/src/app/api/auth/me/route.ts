@@ -56,7 +56,11 @@ export async function GET(req: NextRequest) {
       return internalErrorResponse();
     }
 
-    return NextResponse.json(sanitized, { headers: NO_STORE_HEADERS });
+    return NextResponse.json({
+      ...sanitized,
+      chat_model: data.chat_model,
+      tts_voices: data.tts_voices,
+    }, { headers: NO_STORE_HEADERS });
   } catch (err) {
     console.error("[Server] Auth /me proxy error:", err);
     return internalErrorResponse();

@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from app.auth.dependencies import get_current_user
 from app.services.rate_limit import limiter
-from app.ai.tts import DEFAULT_VOICE, VOICE_OPTIONS, TTSServiceError, synthesize_speech
+from app.ai.tts import TTSServiceError, synthesize_speech
+from app.config import settings
 from app.db.postgres import get_user_voice
 from app.models.tts import TTSRequest
 from app.utils.logger import logger
@@ -18,10 +19,10 @@ router = APIRouter(tags=["TTS"])
 
 @router.get("/tts/voices")
 async def list_voices():
-    """Return all supported HeyGen TTS voices and the default voice."""
+    """Return the configured speech model's voices."""
     return {
-        "default_voice": DEFAULT_VOICE,
-        "voices": VOICE_OPTIONS,
+        "default_voice": settings.default_voice,
+        "voices": [{"id": voice, "label": voice.capitalize()} for voice in settings.tts_voices],
     }
 
 

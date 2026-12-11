@@ -64,7 +64,7 @@ class GoogleUserResponse(BaseModel):
     name: str | None = None
     email: str
     profile_url: str | None = None
-    voice: str = "nadine"
+    voice: str = settings.default_voice
 
 
 class GoogleAuthResponse(BaseModel):
@@ -204,7 +204,7 @@ async def refresh_access_token(request: Request, response: Response):
             "email": user["email"],
             "name": user.get("name"),
             "profile_url": user.get("profile_url"),
-            "voice": user.get("voice", "nadine"),
+            "voice": user.get("voice", settings.default_voice),
         },
     }
 
@@ -223,13 +223,15 @@ async def get_me(request: Request, user: dict = Depends(get_current_user)):
     """Return the current authenticated user's info from the JWT and database."""
     openid = user.get("sub")
     custom_pic = await asyncio.to_thread(get_user_profile_picture, openid) if openid else None
-    saved_voice = await asyncio.to_thread(get_user_voice, openid) if openid else "nadine"
+    saved_voice = await asyncio.to_thread(get_user_voice, openid) if openid else settings.default_voice
     return {
         "openid": openid,
         "email": user.get("email"),
         "name": user.get("name"),
         "profile_url": custom_pic or user.get("profile_url"),
         "voice": saved_voice,
+        "chat_model": settings.openrouter_chat_model,
+        "tts_voices": settings.tts_voices,
     }
 
 

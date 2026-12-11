@@ -1,8 +1,7 @@
 """
-Text-to-Speech (TTS) service backed by OpenRouter's /api/v1/audio/speech endpoint
-using HeyGen Voice Turbo (heygen/heygen-voice-1-turbo:free).
+Text-to-Speech (TTS) service backed by OpenRouter's /api/v1/audio/speech endpoint.
 
-HeyGen streams raw 44.1 kHz, 16-bit signed little-endian mono PCM audio.
+The speech model returns raw 16-bit signed little-endian mono PCM audio.
 We wrap the raw PCM bytes in a standard RIFF/WAV header so browsers can play
 the response natively via HTMLAudioElement without extra client decoding.
 """
@@ -19,26 +18,8 @@ from app.services.key_pool import KeyPool, openrouter_key_pool
 from app.utils.logger import logger
 
 OPENROUTER_TTS_URL: Final[str] = "https://openrouter.ai/api/v1/audio/speech"
-DEFAULT_VOICE: Final[str] = "nadine"
 MAX_TTS_CHARS: Final[int] = 5000
 
-# Standard public voices supported by heygen/heygen-voice-1-turbo:free
-SUPPORTED_VOICES: Final[tuple[str, ...]] = (
-    "nadine",
-    "tabitha",
-    "bram",
-    "gareth",
-    "noelle",
-    "meredith",
-    "sabrina",
-    "lucian",
-    "weston",
-    "vincent",
-)
-
-VOICE_OPTIONS: Final[list[dict[str, str]]] = [
-    {"id": voice, "label": voice.capitalize()} for voice in SUPPORTED_VOICES
-]
 
 def _get_tts_key_pool() -> KeyPool:
     return openrouter_key_pool
@@ -81,7 +62,7 @@ def clean_text_for_tts(text: str) -> str:
 
 def pcm_to_wav(
     pcm_bytes: bytes,
-    sample_rate: int = 44100,
+    sample_rate: int = settings.tts_sample_rate,
     channels: int = 1,
     sample_width: int = 2,
 ) -> bytes:
@@ -95,13 +76,9 @@ def pcm_to_wav(
     return buf.getvalue()
 
 
-async def synthesize_speech(text: str, voice: str = DEFAULT_VOICE) -> bytes:
+async def synthesize_speech(text: str, voice: str | None = None) -> bytes:
     """Call OpenRouter's speech API and return browser-playable WAV bytes."""
-    normalized_voice = (voice or DEFAULT_VOICE).strip().lower()
-    if normalized_voice not in SUPPORTED_VOICES:
-        raise ValueError(
-            f"Unsupported voice '{voice}'. Must be one of: {', '.join(SUPPORTED_VOICES)}"
-        )
+    normalized_voice = settings.validate_voice(voice or settings.default_voice)
 
     cleaned_text = clean_text_for_tts(text)
     if not cleaned_text:
@@ -117,9 +94,6 @@ async def synthesize_speech(text: str, voice: str = DEFAULT_VOICE) -> bytes:
         "input": cleaned_text,
         "voice": normalized_voice,
         "response_format": "pcm",
-        "provider": {
-            "only": ["heygen"],
-        },
     }
 
     headers = {
@@ -150,4 +124,4 @@ async def synthesize_speech(text: str, voice: str = DEFAULT_VOICE) -> bytes:
     if not pcm_bytes:
         raise TTSServiceError("Voice provider returned empty audio.", status_code=502)
 
-    return pcm_to_wav(pcm_bytes)
+    return pcm_to_wav(pcm_bytes, sample_rate=settings.tts_sample_rate)

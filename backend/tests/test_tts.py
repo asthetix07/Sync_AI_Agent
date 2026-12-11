@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.auth.dependencies import get_current_user
 from app.ai.tts import clean_text_for_tts, pcm_to_wav, synthesize_speech
+from app.config import settings
 from app.main import app
 
 
@@ -35,7 +36,7 @@ def test_clean_text_for_tts_strips_markdown():
 
 
 def test_pcm_to_wav_writes_valid_wav_header():
-    """pcm_to_wav should produce a valid 44.1 kHz 16-bit mono WAV buffer."""
+    """pcm_to_wav should produce a 16-bit mono WAV at the configured rate."""
     raw_pcm = b"\x00\x00" * 100
     wav_bytes = pcm_to_wav(raw_pcm)
     assert wav_bytes[:4] == b"RIFF"
@@ -44,12 +45,15 @@ def test_pcm_to_wav_writes_valid_wav_header():
     with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
         assert wf.getnchannels() == 1
         assert wf.getsampwidth() == 2
-        assert wf.getframerate() == 44100
+        assert wf.getframerate() == settings.tts_sample_rate
         assert wf.readframes(100) == raw_pcm
 
 
 def test_synthesize_speech_sends_exact_openrouter_payload(monkeypatch):
-    """synthesize_speech should call OpenRouter with the HeyGen provider and PCM format."""
+    """Model, voice and WAV rate follow the configured speech model."""
+    monkeypatch.setattr(settings, "openrouter_tts_model", "example/speech")
+    monkeypatch.setattr(settings, "tts_voices", ("TestVoice",))
+    monkeypatch.setattr(settings, "tts_sample_rate", 24000)
     captured = {}
 
     class _MockResponse:
@@ -78,28 +82,29 @@ def test_synthesize_speech_sends_exact_openrouter_payload(monkeypatch):
         mock_pool.return_value.count = 1
         mock_pool.return_value.get_key.return_value = "test-or-key"
 
-        wav_bytes = asyncio.run(synthesize_speech("Hello! **Sync AI** test.", voice="bram"))
+        wav_bytes = asyncio.run(synthesize_speech("Hello! **Sync AI** test."))
 
     assert captured["url"] == "https://openrouter.ai/api/v1/audio/speech"
     assert captured["headers"]["Authorization"] == "Bearer test-or-key"
-    assert captured["json"]["voice"] == "bram"
+    assert captured["json"]["voice"] == "TestVoice"
     assert captured["json"]["response_format"] == "pcm"
-    assert captured["json"]["provider"] == {"only": ["heygen"]}
+    assert captured["json"]["model"] == "example/speech"
+    assert "provider" not in captured["json"]
     assert captured["json"]["input"] == "Hello! Sync AI test."
-    assert wav_bytes[:4] == b"RIFF"
+    with wave.open(io.BytesIO(wav_bytes), "rb") as wav:
+        assert wav.getframerate() == 24000
 
 
 def test_list_voices_endpoint():
-    """GET /tts/voices should return supported voices with nadine as default."""
+    """GET /tts/voices should expose the configured voice list and default."""
     with patch("app.main.create_tables", return_value=None):
         client = TestClient(app)
         resp = client.get("/tts/voices")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["default_voice"] == "nadine"
+    assert data["default_voice"] == settings.default_voice
     ids = [v["id"] for v in data["voices"]]
-    assert "nadine" in ids
-    assert "bram" in ids
+    assert ids == list(settings.tts_voices)
 
 
 from contextlib import contextmanager
@@ -147,8 +152,10 @@ def test_tts_endpoint_rejects_invalid_voice_override():
         assert resp.status_code == 422
 
 
-def test_update_voice_preference_and_get_me():
+def test_update_voice_preference_and_get_me(monkeypatch):
     """PATCH /auth/preferences should persist voice and GET /auth/me should return it."""
+    monkeypatch.setattr(settings, "openrouter_chat_model", "example/chat")
+    monkeypatch.setattr(settings, "tts_voices", ("sabrina", "bram"))
     with _with_mock_user():
         with patch("app.main.create_tables", return_value=None):
             with patch("app.api.auth.update_user_voice", return_value="sabrina") as mock_update:
@@ -164,6 +171,8 @@ def test_update_voice_preference_and_get_me():
 
         assert me_resp.status_code == 200
         assert me_resp.json()["voice"] == "sabrina"
+        assert me_resp.json()["chat_model"] == "example/chat"
+        assert me_resp.json()["tts_voices"] == ["sabrina", "bram"]
 
 
 def test_update_voice_preference_rejects_invalid_voice():

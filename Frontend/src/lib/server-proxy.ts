@@ -75,14 +75,14 @@ export function sanitizeUserProfile(
   name: string | null;
   email: string;
   profile_url: string | null;
-  voice: string;
+  voice?: string;
 } | null {
   if (!user || typeof user.email !== "string") return null;
   return {
     name: typeof user.name === "string" ? user.name : null,
     email: user.email,
     profile_url: typeof user.profile_url === "string" ? user.profile_url : null,
-    voice: typeof user.voice === "string" ? user.voice : "nadine",
+    voice: typeof user.voice === "string" ? user.voice : undefined,
   };
 }
 

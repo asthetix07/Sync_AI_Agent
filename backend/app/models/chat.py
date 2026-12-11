@@ -18,7 +18,7 @@ class ChatRequest(BaseModel):
     )
     model: Optional[str] = Field(
         default=None,
-        description="Specific model name (overrides OpenRouter default).",
+        description="Legacy field accepted for compatibility. The server selects the chat model.",
     )
 
     @field_validator("session_id")

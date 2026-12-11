@@ -5,7 +5,7 @@ const GoogleUserSchema = z.object({
   name: z.string().nullable(),
   email: z.string().email(),
   profile_url: z.string().nullable(),
-  voice: z.string().optional().default("nadine"),
+  voice: z.string().optional(),
 });
 
 const GoogleAuthResponseSchema = z.object({
@@ -17,7 +17,9 @@ const MeResponseSchema = z.object({
   email: z.string().email(),
   name: z.string().nullable(),
   profile_url: z.string().nullable().optional(),
-  voice: z.string().optional().default("nadine"),
+  voice: z.string().optional(),
+  chat_model: z.string().optional(),
+  tts_voices: z.array(z.string()).optional(),
 });
 
 const VoicePreferenceResponseSchema = z.object({

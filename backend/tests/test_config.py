@@ -13,12 +13,16 @@ def test_settings_loads_from_env(monkeypatch):
     monkeypatch.setenv("ACCESS_TOKEN_EXPIRE_MINUTES", "10080")
     monkeypatch.setenv("DATABASE_URL", "postgresql://postgres:password@localhost:5432/test")
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    monkeypatch.setenv("GROQ_API_KEY", "test-groq-key")
+    monkeypatch.setenv("GROQ_STT_MODEL", "alternate-transcriber")
 
     s = Settings()
     assert s.secret_key == "test-secret-key"
     assert s.access_token_expire_minutes == 10080
     assert s.llm_provider == "openrouter"
     assert s.gemini_api_key == "test-gemini-key"
+    assert s.groq_api_key == "test-groq-key"
+    assert s.groq_stt_model == "alternate-transcriber"
 
 
 def test_llm_provider_validation(monkeypatch):

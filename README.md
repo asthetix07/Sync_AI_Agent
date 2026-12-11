@@ -91,6 +91,9 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
 | Method | Endpoint | Description | Rate Limit |
 |---|---|---|---|
 | `GET` | `/health` | Check connectivity of PostgreSQL, pgvector dimension, and API key pools. | None |
+| `GET` | `/greetings` | Return the shared anonymous greeting batch and its remaining cache lifetime. | None |
+
+PostgreSQL keeps one row in `greeting_batch`. While the API is running, one worker refreshes it every 24 hours. If generation fails, the previous batch stays available and the worker retries after five minutes. Each browser tracks its own rotation and adds the signed-in user's first name when displaying a greeting.
 
 ---
 
@@ -141,10 +144,15 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
    - `SECRET_KEY`, `ACCESS_TOKEN_EXPIRE_MINUTES`
    - `DATABASE_URL` (e.g., `postgresql://postgres:password@localhost:5432/sync_ai`)
    - `OPENROUTER_API_KEY` (or comma-separated `OPENROUTER_API_KEYS` for rotation)
+   - `GROQ_API_KEY` (optional, enables voice transcription)
    - `GEMINI_API_KEY` (or comma-separated `GEMINI_API_KEYS` for embeddings)
    - `SERPER_API_KEY` (for Google search grounding)
    - `GOOGLE_CLIENT_ID`
    - *(Optional)* `REDIS_URL`, `RESEND_API_KEY`, `CLOUDINARY_*`
+
+   The **Model selection** section in [backend/app/config.py](backend/app/config.py) controls chat (including intent, query rewriting and PDF answers), reranking, speech synthesis, transcription and embeddings. Edit the corresponding model ID and restart the backend. An uppercase setting in the environment or `backend/.env` overrides the Python default.
+
+   When switching speech models, set `tts_voices` and `tts_sample_rate` to match the model's voices and mono 16-bit PCM output. The first voice is the default. When switching embedding models, re-embed existing PDFs so stored passages and search queries use the same model.
 
    For a fresh local PostgreSQL instance with pgvector installed, run the following once using a role with permission to create the database and extension. The database name and role match the template. Use that role’s password in `DATABASE_URL`.
    ```bash

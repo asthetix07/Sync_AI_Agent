@@ -20,8 +20,6 @@ export async function sendMessage(
   message: string,
   onChunk: (chunk: string) => void,
   signal?: AbortSignal,
-  provider?: string,
-  model?: string,
   previousAnswer?: string
 ): Promise<void> {
   const res = await fetchWithAuthRefresh("/api/chat", {
@@ -30,8 +28,6 @@ export async function sendMessage(
     body: JSON.stringify({
       session_id: sessionId,
       message,
-      provider,
-      model,
       ...(previousAnswer !== undefined ? { previous_answer: previousAnswer } : {}),
     }),
     signal,

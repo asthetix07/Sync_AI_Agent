@@ -8,15 +8,17 @@ Refactor v2 additions:
   - Request ID logged with every request
 """
 
+import asyncio
 import uuid
 from time import time
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
-from app.api import chat, upload, session, stt, tts
+from app.api import chat, greetings, upload, session, stt, tts
+from app.ai.greetings import refresh_daily
 from app.config import settings
 from app.db.postgres import create_tables, engine
 from app.utils.exceptions import global_exception_handler
@@ -36,10 +38,16 @@ async def lifespan(app: FastAPI):
     """Startup and shutdown logic."""
     # ── STARTUP ───────────────────────────────────────────
     logger.info("Starting Sync AI API...")
-    create_tables()
+    await asyncio.to_thread(create_tables)
     logger.info("Database tables verified/created")
     logger.info("Sync AI API is ready")
-    yield
+    refresh_task = asyncio.create_task(refresh_daily())
+    try:
+        yield
+    finally:
+        refresh_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await refresh_task
     # ── SHUTDOWN ──────────────────────────────────────────
     logger.info("Shutting down Sync AI API...")
     try:
@@ -159,6 +167,7 @@ app.add_exception_handler(Exception, global_exception_handler)
 
 # ── Register routers ─────────────────────────────────────
 app.include_router(chat.router)
+app.include_router(greetings.router)
 app.include_router(upload.router)
 app.include_router(session.router)
 app.include_router(tts.router)

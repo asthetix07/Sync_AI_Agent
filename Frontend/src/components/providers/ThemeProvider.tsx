@@ -24,10 +24,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   // Hydrate theme from localStorage on mount
   useEffect(() => {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY) as Theme | null;
-    if (stored === "light" || stored === "dark") {
-      setThemeState(stored);
-    }
+    try {
+      const stored = localStorage.getItem(THEME_STORAGE_KEY);
+      if (stored === "light" || stored === "dark") setThemeState(stored);
+    } catch { /* Use the default theme when browser storage is unavailable. */ }
     setMounted(true);
   }, []);
 
@@ -38,7 +38,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     root.setAttribute("data-theme", theme);
     root.classList.remove("dark", "light");
     root.classList.add(theme);
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch { /* The selected theme still applies to the current page. */ }
   }, [theme, mounted]);
 
   const toggleTheme = useCallback(() => {

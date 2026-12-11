@@ -5,16 +5,7 @@ Pydantic schemas for TTS and voice preference endpoints.
 from typing import Optional
 from pydantic import BaseModel, Field, field_validator
 
-from app.ai.tts import SUPPORTED_VOICES
-
-
-def _validate_voice_value(v: str) -> str:
-    cleaned = v.strip().lower()
-    if cleaned not in SUPPORTED_VOICES:
-        raise ValueError(
-            f"Unsupported voice '{v}'. Allowed voices: {', '.join(SUPPORTED_VOICES)}"
-        )
-    return cleaned
+from app.config import settings
 
 
 class TTSRequest(BaseModel):
@@ -40,7 +31,7 @@ class TTSRequest(BaseModel):
             return None
         if not v.strip():
             return None
-        return _validate_voice_value(v)
+        return settings.validate_voice(v)
 
 
 class VoicePreferenceRequest(BaseModel):
@@ -51,4 +42,4 @@ class VoicePreferenceRequest(BaseModel):
     @field_validator("voice")
     @classmethod
     def validate_voice(cls, v: str) -> str:
-        return _validate_voice_value(v)
+        return settings.validate_voice(v)

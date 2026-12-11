@@ -1,6 +1,6 @@
 """SQLAlchemy engine, session factory, Base, and schema initialization."""
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import bindparam, create_engine, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from app.config import settings
@@ -38,13 +38,17 @@ def create_tables():
     # Ensure ORM models are imported and registered on Base.metadata before create_all().
     import app.db.models  # noqa: F401
 
-    Base.metadata.create_all(bind=engine)
+    with engine.begin() as conn:
+        # Serialize schema discovery and creation when several API workers start together.
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('sync_ai.create_tables'))"))
+        Base.metadata.create_all(bind=conn)
 
-    # Ensure existing users tables get the voice column with default 'nadine'
+    # Add the voice preference to older user tables.
     with engine.connect() as conn:
         try:
             conn.execute(
-                text("ALTER TABLE users ADD COLUMN IF NOT EXISTS voice VARCHAR NOT NULL DEFAULT 'nadine'")
+                text("ALTER TABLE users ADD COLUMN IF NOT EXISTS voice VARCHAR NOT NULL DEFAULT :voice")
+                .bindparams(bindparam("voice", settings.default_voice, literal_execute=True))
             )
             conn.commit()
         except Exception as e:

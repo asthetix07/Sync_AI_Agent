@@ -4,7 +4,7 @@ import React, { useState, useCallback, useEffect, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { v4 as uuidv4 } from "uuid";
 import type { ChatSession, Message } from "@/types";
-import { sendMessage, uploadPdf, listSessions, getSessionHistory, deleteSession, getMe, logoutUser } from "@/lib/api";
+import { sendMessage, uploadPdf, listSessions, getSessionHistory, deleteSession, getMe, logoutUser, type MeResponse } from "@/lib/api";
 import { isValidSessionId } from "@/lib/url";
 import Sidebar from "@/components/chat/Sidebar";
 import HomeView from "@/components/chat/HomeView";
@@ -29,14 +29,11 @@ export default function ChatLayout({
   const [loadingSessions, setLoadingSessions] = useState<Record<string, "chat" | "upload">>({});
   const [hasHydratedSessions, setHasHydratedSessions] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userProfile, setUserProfile] = useState<{name: string | null, email: string, profile_url?: string | null, voice?: string} | null>(null);
+  const [userProfile, setUserProfile] = useState<MeResponse | null>(null);
   const [showLoginDialog, setShowLoginDialog] = useState(false);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const [greetingVisit, setGreetingVisit] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
-
-  // AI provider / model selection (persisted to localStorage)
-  const [aiProvider, setAiProvider] = useState<"openrouter" | null>(null);
-  const [aiModel, setAiModel] = useState<string | null>(null);
 
   // Per-session AbortControllers for in-flight chat / upload requests
   const abortControllersRef = useRef<Map<string, AbortController>>(new Map());
@@ -90,7 +87,7 @@ export default function ChatLayout({
 
         if (me) {
           setIsLoggedIn(true);
-          setUserProfile({ name: me.name, email: me.email, profile_url: me.profile_url, voice: me.voice });
+          setUserProfile(me);
           setShowLoginDialog(false);
         } else {
           // Both access token AND refresh token are invalid/expired
@@ -110,29 +107,6 @@ export default function ChatLayout({
       }
     }
     checkAuth();
-
-    // Load persisted AI provider/model preference
-    try {
-      const saved = window.localStorage.getItem("sync_ai_ai_settings");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === "object" && parsed.provider === "openrouter") {
-          setAiProvider("openrouter");
-          if (typeof parsed.model === "string" && parsed.model.trim()) {
-            setAiModel(parsed.model);
-          }
-        } else {
-          // Clean up legacy provider (e.g. "groq") from localStorage
-          window.localStorage.removeItem("sync_ai_ai_settings");
-          setAiProvider("openrouter");
-          setAiModel(null);
-        }
-      } else {
-        setAiProvider("openrouter");
-      }
-    } catch {
-      setAiProvider("openrouter");
-    }
 
     return () => controller.abort();
   }, []);
@@ -206,6 +180,7 @@ export default function ChatLayout({
 
   /* ── Start a new blank chat ─────────────────────────────── */
   const handleNewChat = useCallback(() => {
+    setGreetingVisit(visit => visit + 1);
     setCurrentSessionId(null);
     router.push("/chat");
   }, [router]);
@@ -277,19 +252,6 @@ export default function ChatLayout({
     router.push("/");
   }, [router]);
 
-  /* ── Save AI provider/model preference ──────────────────── */
-  const handleAiSettingsChange = useCallback(
-    (provider: "openrouter", model?: string) => {
-      setAiProvider(provider);
-      if (model) setAiModel(model);
-      window.localStorage.setItem(
-        "sync_ai_ai_settings",
-        JSON.stringify({ provider, model })
-      );
-    },
-    []
-  );
-
   /* ── Stream an assistant reply for a session ────────────── */
   const streamAssistantReply = useCallback(
     async (sessionId: string, prompt: string, previous?: Message) => {
@@ -359,8 +321,6 @@ export default function ChatLayout({
             );
           },
           controller.signal,
-          aiProvider ?? undefined,
-          aiModel ?? undefined,
           previous?.content
         );
         if (streamContent) {
@@ -420,7 +380,7 @@ export default function ChatLayout({
         }
       }
     },
-    [aiProvider, aiModel]
+    []
   );
 
   /* ── Send a chat message ────────────────────────────────── */
@@ -572,7 +532,13 @@ export default function ChatLayout({
       <div className="ambient-aurora" aria-hidden="true" />
       <main className="flex-1 flex flex-col relative overflow-hidden z-10">
         {!currentSessionId ? (
-          <HomeView onSend={handleSendMessage} onUploadPdf={handleUploadPdf} isLoggedIn={isLoggedIn} />
+          <HomeView
+            onSend={handleSendMessage}
+            onUploadPdf={handleUploadPdf}
+            isLoggedIn={isLoggedIn}
+            name={userProfile?.name}
+            greetingVisit={greetingVisit}
+          />
         ) : (
           <ChatView
             key={currentSessionId}
@@ -649,7 +615,7 @@ export default function ChatLayout({
           getMe()
             .then((me) => {
               if (me) {
-                setUserProfile({ name: me.name, email: me.email, profile_url: me.profile_url, voice: me.voice });
+                setUserProfile(me);
               }
             })
             .catch(() => {
@@ -667,15 +633,11 @@ export default function ChatLayout({
             prev ? { ...prev, profile_url: newProfileUrl } : null
           );
         }}
-        currentVoice={userProfile?.voice ?? "nadine"}
         onVoiceUpdated={(newVoice) => {
           setUserProfile((prev) =>
             prev ? { ...prev, voice: newVoice } : null
           );
         }}
-        onAiSettingsChange={handleAiSettingsChange}
-        currentProvider={aiProvider}
-        currentModel={aiModel}
       />
       {children}
     </div>

@@ -1,4 +1,3 @@
-import base64
 import io
 import wave
 from unittest.mock import AsyncMock, patch
@@ -8,10 +7,11 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.ai.stt import MAX_WAV_BYTES
 from app.api.stt import router
 from app.auth.dependencies import get_current_user
+from app.config import settings
 from app.services.rate_limit import limiter
-from app.ai.stt import MAX_WAV_BYTES
 
 
 @pytest.fixture
@@ -26,7 +26,7 @@ def recording():
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as wav:
         wav.setparams((1, 2, 16000, 0, "NONE", ""))
-        wav.writeframes(b"\x10\x00" * 100)
+        wav.writeframes(b"\x10\x00" * 1600)
     return buffer.getvalue()
 
 
@@ -46,6 +46,16 @@ def test_rejects_bad_recordings_before_provider_call(client):
         provider.assert_not_awaited()
 
 
+def test_transcription_requires_groq_key(client, monkeypatch):
+    client.app.dependency_overrides[get_current_user] = lambda: {"sub": "reader"}
+    monkeypatch.setattr(settings, "groq_api_key", "")
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as provider:
+        response = post(client, recording())
+
+    assert response.status_code == 503
+    provider.assert_not_awaited()
+
+
 @pytest.mark.parametrize("status,payload,expected", [
     (200, {"text": "  What time is it?  "}, 200),
     (200, {"text": " "}, 422),
@@ -53,22 +63,20 @@ def test_rejects_bad_recordings_before_provider_call(client):
     (404, {}, 503),
     (429, {}, 429),
 ])
-def test_transcribe(client, status, payload, expected):
+def test_transcribe(client, monkeypatch, status, payload, expected):
     client.app.dependency_overrides[get_current_user] = lambda: {"sub": "reader"}
+    monkeypatch.setattr(settings, "groq_api_key", "test-key")
+    monkeypatch.setattr(settings, "groq_stt_model", "alternate-transcriber")
     audio = recording()
-    with (
-        patch("app.ai.stt.openrouter_key_pool") as pool,
-        patch("httpx.AsyncClient.post", new_callable=AsyncMock) as provider,
-    ):
-        pool.get_key.return_value = "test-key"
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as provider:
         provider.return_value = httpx.Response(status, json=payload)
         response = post(client, audio)
     assert response.status_code == expected
     if expected == 200:
         assert response.json() == {"text": "What time is it?"}
     provider.assert_awaited_once_with(
-        "https://openrouter.ai/api/v1/audio/transcriptions",
+        "https://api.groq.com/openai/v1/audio/transcriptions",
         headers={"Authorization": "Bearer test-key"},
-        json={"model": "fish-audio/transcribe-2-pro:free",
-              "input_audio": {"format": "wav", "data": base64.b64encode(audio).decode()}},
+        data={"model": "alternate-transcriber", "response_format": "json"},
+        files={"file": ("recording.wav", audio, "audio/wav")},
     )

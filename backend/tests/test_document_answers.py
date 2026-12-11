@@ -34,7 +34,7 @@ def test_openrouter_rank_order_resolves_to_original_passages(monkeypatch):
     def post(url, *, headers, json, timeout):
         assert url == "https://openrouter.ai/api/v1/rerank"
         assert headers["Authorization"] == "Bearer test-key"
-        assert json == {"model": "nvidia/nemotron-3.5-rerank-8b:free", "query": "deadline",
+        assert json == {"model": rerank.settings.openrouter_rerank_model, "query": "deadline",
                         "documents": ["First", "Second", "Third"], "top_n": 2}
         return httpx.Response(200, request=httpx.Request("POST", url),
                               json={"results": [{"index": 2}, {"index": 0}]})
