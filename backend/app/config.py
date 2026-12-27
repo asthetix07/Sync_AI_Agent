@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     # ── Model selection (optional uppercase environment overrides) ──
     # Chat, intent classification, query rewriting and RAG share the chat model.
     openrouter_chat_model: str = "nvidia/nemotron-3.5-super-vl:free"
-    openrouter_rerank_model: str = "nvidia/nemotron-3.5-rerank-8b:free"
+    cloudflare_rerank_model: str = "@cf/baai/bge-reranker-base"
     openrouter_tts_model: str = "heygen/heygen-voice-1-turbo:free"
     groq_stt_model: str = "whisper-large-v3-turbo"
     embedding_model: str = "gemini-embedding-2"
@@ -72,6 +72,10 @@ class Settings(BaseSettings):
     # ── OpenRouter (sole chat/RAG provider) — supports multiple keys ──
     openrouter_api_key: str = ""  # primary key (backward compat)
     openrouter_api_keys: str = ""  # comma-separated for rotation
+
+    # Cloudflare Workers AI (optional PDF passage reranking)
+    cloudflare_account_id: str = ""
+    cloudflare_api_token: str = Field(default="", repr=False)
 
     # ── Groq (voice transcription) ─────────────────────────
     groq_api_key: str = ""

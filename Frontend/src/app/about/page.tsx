@@ -100,20 +100,20 @@ export default function AboutPage() {
           <p>
             Email:{" "}
             <a
-              href="mailto:contact@sync-ai.dev"
+              href="mailto:contact@sync-ai.live"
               className="text-blue-400 hover:underline"
             >
-              contact@sync-ai.dev
+              contact@sync-ai.live
             </a>
             <br />
             Website:{" "}
             <a
-              href="https://sync-ai.dev"
+              href="https://sync-ai.live"
               target="_blank"
               rel="noopener noreferrer"
               className="text-blue-400 hover:underline"
             >
-              https://sync-ai.dev
+              https://sync-ai.live
             </a>
           </p>
         </section>

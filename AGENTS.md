@@ -81,7 +81,8 @@ See `backend/app/config.py` (`Settings` class):
 | `DATABASE_URL` | **Yes** | Unified PostgreSQL connection URI (`postgresql://...`) with pgvector |
 | `OPENROUTER_API_KEY` / `OPENROUTER_API_KEYS` | **Yes** | OpenRouter key(s) (comma-separated enables round-robin rotation) |
 | `OPENROUTER_CHAT_MODEL` | No | Chat model identifier (default: `nvidia/nemotron-3.5-super-vl:free`) |
-| `OPENROUTER_RERANK_MODEL` | No | Passage reranker for OpenRouter's `POST /api/v1/rerank`. Defaults to `nvidia/nemotron-3.5-rerank-8b:free` and uses the existing OpenRouter key pool. |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | No | Configure both for Workers AI passage reranking. Omit either to rank locally. |
+| `CLOUDFLARE_RERANK_MODEL` | No | Workers AI reranker (default `@cf/baai/bge-reranker-base`). |
 | `GEMINI_API_KEY` / `GEMINI_API_KEYS` | **Yes** | Google Gemini key(s) used **exclusively for embeddings** |
 | `EMBEDDING_MODEL` | No | Embedding model name (default: `gemini-embedding-2`) |
 | `EMBEDDING_DIMENSION` | No | Embedding dimension fallback (default: `768`, auto-detected at runtime) |
@@ -100,7 +101,7 @@ See `backend/app/config.py` (`Settings` class):
 ### 1. Chat & Intent Pipeline (`backend/app/ai/agent.py`)
 - **Memory Checkpoint:** Reads history from `CheckpointedMemory` (RAM LRU cache over PostgreSQL `messages` table; 0 DB calls when warm). Enforces strict human/AI alternation.
 - **Document search planning.** For sessions with PDFs, `_plan_document_search` uses the existing query-rewrite call to produce a standalone `document_query` and an optional public `web_query`. Explicit PDF-only requests suppress web search. The original user question goes to the answer model.
-- **Retrieval and reranking.** `get_rag_docs` in `app/ai/rag.py` retrieves up to `3 * k` candidates from the current session using pgvector similarity and PostgreSQL full-text search combined by reciprocal rank fusion. With the default `k=4`, `app/ai/rerank.py` considers up to 12 passages, removes blanks and duplicate text within a source, and asks OpenRouter for the best four. It maps the returned indices back to the original passages so citation IDs survive reordering. On a timeout, rate limit, or invalid response, it ranks locally using retrieval order, query-term coverage, and adjacent term matches.
+- **Retrieval and reranking.** `get_rag_docs` in `app/ai/rag.py` retrieves up to `3 * k` candidates from the current session using pgvector similarity and PostgreSQL full-text search combined by reciprocal rank fusion. With the default `k=4`, `app/ai/rerank.py` considers up to 12 passages, removes blanks and duplicate text within a source, and asks Cloudflare Workers AI for the best four matches to the document query. It maps the returned zero-based context IDs back to the original passages so citation IDs survive reordering. On a timeout, rate limit, or invalid response, it ranks locally using retrieval order, query-term coverage, and adjacent term matches.
 - **Combined PDF and web answers.** When the planner supplies a public query, `search_web_sources` in `app/ai/tools.py` fetches up to five organic Serper results. The answer model receives the selected PDF passages and web snippets together. If web search fails or yields no usable sources, the answer can still cite the PDF and includes a web-unavailable notice.
 - **Ordinary chat routing (`backend/app/ai/intent.py`).** When the document path does not handle a turn:
   - *Heuristic pre-filter:* Evaluates keywords and temporal cues (resolves ~60% with 0 LLM calls).
@@ -135,6 +136,12 @@ In `ChatView.tsx`, clicking a PDF citation opens `PdfCitationDialog.tsx`. The di
 - **Welcome & Feedback Emails:** Sent via Resend (`app/services/email/client.py`). Welcome email fires on initial signup only (`is_new_user == True`).
 - **Profile Picture Uploads:** Managed via Cloudinary in `app/api/auth.py` and `app/services/cloudinary/client.py`.
 - **Security Middleware:** Security headers (HSTS, nosniff, frame-options DENY), 10 MB payload limiter, slowapi rate limiting (`app/services/rate_limit.py`).
+
+## Git and pull requests
+
+- Never push directly to `master` or merge a pull request without the user's explicit permission for that specific action. This includes enabling auto-merge.
+- When asked to create a PR, push the changes to a separate branch, open the PR against the requested base branch, and leave it open for review. Naming `master` as the target does not authorize a direct push or a merge.
+- If the request is ambiguous, ask for clarification and wait for approval before updating `master` or merging.
 
 ## Conventions / Rules for Editing
 

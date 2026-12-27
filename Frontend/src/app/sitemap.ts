@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const BASE_URL = "https://sync-ai.dev";
+  const BASE_URL = "https://sync-ai.live";
 
   // Static pages — add/remove as your site grows
   const staticRoutes: MetadataRoute.Sitemap = [
@@ -34,7 +34,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // ── Dynamic routes (example: blog posts from your FastAPI backend)
   // Uncomment and adapt when you have dynamic content:
   //
-  // const posts = await fetch("https://api.sync-ai.dev/posts").then(r => r.json());
+  // const posts = await fetch("https://api.sync-ai.live/posts").then(r => r.json());
   // const dynamicRoutes: MetadataRoute.Sitemap = posts.map((post: any) => ({
   //   url: `${BASE_URL}/blog/${post.slug}`,
   //   lastModified: new Date(post.updated_at),

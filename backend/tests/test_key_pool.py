@@ -148,8 +148,9 @@ def test_gemini_embed_honors_supplied_key_and_rotates_shared_pool(monkeypatch):
 
     seen_keys = []
 
-    def fake_post(url, params=None, json=None, timeout=None):
-        seen_keys.append(params["key"])
+    def fake_post(url, headers=None, json=None, timeout=None):
+        assert "key=" not in url
+        seen_keys.append(headers["x-goog-api-key"])
         resp = MagicMock()
         resp.raise_for_status = MagicMock()
         resp.json.return_value = {"embeddings": [{"values": [0.1, 0.2, 0.3]}]}

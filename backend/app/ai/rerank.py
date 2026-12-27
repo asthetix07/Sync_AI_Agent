@@ -1,15 +1,15 @@
-"""Rank retrieved passages with OpenRouter, with a local fallback."""
+"""Rank retrieved passages with Cloudflare Workers AI, with a local fallback."""
 
 import math
 import re
 from collections import Counter
+from typing import Literal
 
 import httpx
 from langchain_core.documents import Document
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.services.key_pool import openrouter_key_pool
 from app.utils.logger import logger
 
 
@@ -21,30 +21,38 @@ def _terms(text: str) -> list[str]:
 
 
 class _RankedPassage(BaseModel):
-    index: int = Field(strict=True, ge=0)
+    id: int = Field(strict=True, ge=0)
+    score: float = Field(strict=True, allow_inf_nan=False)
+
+
+class _RerankResult(BaseModel):
+    response: list[_RankedPassage]
 
 
 class _RerankResponse(BaseModel):
-    results: list[_RankedPassage]
+    success: Literal[True]
+    result: _RerankResult
 
 
-def _openrouter_rerank(question: str, docs: list[Document], limit: int) -> list[Document]:
+def _cloudflare_rerank(question: str, docs: list[Document], limit: int) -> list[Document]:
+    account = settings.cloudflare_account_id.strip()
+    model = settings.cloudflare_rerank_model.strip()
     response = httpx.post(
-        "https://openrouter.ai/api/v1/rerank",
-        headers={"Authorization": f"Bearer {openrouter_key_pool.get_key()}"},
+        f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}",
+        headers={"Authorization": f"Bearer {settings.cloudflare_api_token.strip()}"},
         json={
-            "model": settings.openrouter_rerank_model,
             "query": question,
-            "documents": [doc.page_content for doc in docs],
-            "top_n": limit,
+            "contexts": [{"text": doc.page_content} for doc in docs],
+            "top_k": limit,
         },
         timeout=httpx.Timeout(10.0, connect=3.0),
     )
     response.raise_for_status()
     ranked = _RerankResponse.model_validate_json(response.content)
-    indices = [row.index for row in ranked.results]
+    # Workers AI returns zero-based positions in the submitted contexts array.
+    indices = [row.id for row in ranked.result.response]
     if len(indices) != limit or len(set(indices)) != limit or max(indices) >= len(docs):
-        raise ValueError("Invalid passage indices in OpenRouter rerank response")
+        raise ValueError("Invalid passage IDs in Cloudflare rerank response")
     return [docs[i] for i in indices]
 
 
@@ -64,11 +72,13 @@ def rerank_passages(question: str, candidates: list[Document], k: int) -> list[D
     if len(docs) < 2:
         return docs
     limit = min(k, len(docs))
+    if not settings.cloudflare_account_id.strip() or not settings.cloudflare_api_token.strip():
+        return _local_rerank(question, docs, limit)
     try:
-        return _openrouter_rerank(question, docs, limit)
+        return _cloudflare_rerank(question, docs, limit)
     except (httpx.HTTPError, ValueError) as exc:
         reason = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else type(exc).__name__
-        logger.warning(f"OpenRouter reranking unavailable ({reason}); using local ranking")
+        logger.warning(f"Cloudflare reranking unavailable ({reason}), using local ranking")
         return _local_rerank(question, docs, limit)
 
 

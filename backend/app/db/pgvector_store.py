@@ -61,7 +61,7 @@ def _detect_embedding_dimension(api_key: Optional[str] = None) -> int:
     }
 
     try:
-        resp = httpx.post(url, params={"key": key}, json=body, timeout=30.0)
+        resp = httpx.post(url, headers={"x-goog-api-key": key}, json=body, timeout=30.0)
         resp.raise_for_status()
         data = resp.json()
         values = data["embeddings"][0]["values"]
@@ -137,7 +137,7 @@ class PgVectorStore(VectorStore):
                 ]
             }
 
-            resp = httpx.post(url, params={"key": key}, json=body, timeout=120.0)
+            resp = httpx.post(url, headers={"x-goog-api-key": key}, json=body, timeout=120.0)
             resp.raise_for_status()
             data = resp.json()
 
