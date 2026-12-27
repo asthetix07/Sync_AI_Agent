@@ -5,7 +5,7 @@
   **Enterprise-Grade Conversational AI with Hybrid RAG & Contextual Intelligence**
 
   <p align="center">
-    <a href="https://sync-ai.dev">Website</a> •
+    <a href="https://sync-ai.live">Website</a> •
     <a href="#-architecture--key-features">Architecture</a> •
     <a href="#-api-endpoints">API Reference</a> •
     <a href="#-getting-started">Getting Started</a> •
@@ -53,6 +53,7 @@ Architected with a modern **FastAPI** backend and a responsive **Next.js 16** fr
 |---|---|---|
 | **Backend Framework** | [FastAPI](https://fastapi.tiangolo.com/) (Python 3.11+) | Asynchronous, high-throughput REST API with automatic OpenAPI documentation. |
 | **LLM Inference** | [OpenRouter](https://openrouter.ai/) | High-performance model completions (default: `nvidia/nemotron-3.5-super-vl:free`). |
+| **PDF reranking** | [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/models/bge-reranker-base/) | Ranks retrieved passages against the current search query using `@cf/baai/bge-reranker-base`. |
 | **Embeddings** | [Google Gemini](https://ai.google.dev/) | High-accuracy embedding generation (`gemini-embedding-2`). |
 | **Vector DB & History** | [PostgreSQL](https://www.postgresql.org/) + [pgvector](https://github.com/pgvector/pgvector) | Unified relational database for vector storage, chat history, and user profiles. |
 | **Agent Orchestration** | [LangChain](https://www.langchain.com/) | Prompt templating, tool binding, and streaming output parsers. |
@@ -144,6 +145,7 @@ PostgreSQL keeps one row in `greeting_batch`. While the API is running, one work
    - `SECRET_KEY`, `ACCESS_TOKEN_EXPIRE_MINUTES`
    - `DATABASE_URL` (e.g., `postgresql://postgres:password@localhost:5432/sync_ai`)
    - `OPENROUTER_API_KEY` (or comma-separated `OPENROUTER_API_KEYS` for rotation)
+   - `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (optional, [Workers AI setup](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)). When configured, Sync AI sends the PDF search query and up to 12 candidate passages to Cloudflare by default. If credentials are missing or the request fails, Sync AI ranks passages locally. Set `CLOUDFLARE_RERANK_MODEL` to override the default.
    - `GROQ_API_KEY` (optional, enables voice transcription)
    - `GEMINI_API_KEY` (or comma-separated `GEMINI_API_KEYS` for embeddings)
    - `SERPER_API_KEY` (for Google search grounding)
@@ -160,7 +162,7 @@ PostgreSQL keeps one row in `greeting_batch`. While the API is running, one work
    psql -h localhost -U postgres -d sync_ai -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
    ```
 
-   To enable feedback email, configure `RESEND_API_KEY` for the verified sender domain `sync-ai.dev`. For local sign-in, add `http://localhost:3000` to the Google OAuth client’s authorized JavaScript origins.
+   To enable welcome and feedback emails, configure `RESEND_API_KEY` for the verified sender domain `sync-ai.live`. For local sign-in, add `http://localhost:3000` to the Google OAuth client’s authorized JavaScript origins.
 
 5. **Run the API server:**
    - **Development mode (auto-reload):**
@@ -218,8 +220,10 @@ PostgreSQL keeps one row in `greeting_batch`. While the API is running, one work
 ## 🔒 Production Deployment Checklist
 
 - [ ] **HTTPS Enforced:** Set `COOKIE_SECURE=true` in `.env` to enable secure-only cookies.
-- [ ] **Cookie Domain:** Set `COOKIE_DOMAIN=yourdomain.com` for cross-subdomain authentication.
-- [ ] **CORS Origins:** Configure `BACKEND_CORS_ORIGINS=["https://yourdomain.com"]` in `.env`.
+- [ ] Leave `COOKIE_DOMAIN` unset for host-only cookies. Set `COOKIE_DOMAIN=sync-ai.live` only if authentication must span subdomains.
+- [ ] Set `FRONTEND_ORIGIN=https://sync-ai.live` and `BACKEND_CORS_ORIGINS=["https://sync-ai.live"]` in the backend environment.
+- [ ] In Google Auth Platform → Branding, add `sync-ai.live` to authorized domains. Set the homepage to `https://sync-ai.live/`, the privacy policy to `https://sync-ai.live/privacypolicy`, and the terms to `https://sync-ai.live/termsofservice`. Complete any requested verification and publish the changes.
+- [ ] In Google Auth Platform → Clients, add `https://sync-ai.live` to the web client’s authorized JavaScript origins. The sign-in button uses a JavaScript callback and needs no redirect URI.
 - [ ] **API Key Rotation:** Provide comma-separated keys for `OPENROUTER_API_KEYS` and `GEMINI_API_KEYS` to prevent rate limiting.
 - [ ] **Distributed Rate Limiting:** Configure `REDIS_URL` to share rate-limit buckets across multiple Uvicorn worker processes.
 - [ ] **Database Connection Pool:** Tune `pool_size` (default: 10) and `max_overflow` (default: 20) in `app/db/session.py` according to database server capacity.

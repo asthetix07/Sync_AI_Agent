@@ -11,7 +11,6 @@ import {
   Check,
   AlertCircle,
   Loader2,
-  Cpu,
   Sliders,
   User as UserIcon,
   Palette,
@@ -34,7 +33,7 @@ interface SettingsModalProps {
   onVoiceUpdated?: (newVoice: string) => void;
 }
 
-type TabType = "profile" | "general" | "model" | "voice";
+type TabType = "profile" | "general" | "effort" | "voice";
 
 const EFFORT_LEVELS = [
   { id: "low" as const, label: "Low Effort", temperature: 0.3, description: "Fast, concise responses" },
@@ -384,12 +383,12 @@ export default function SettingsModal({
                 </button>
 
                 <button
-                  onClick={() => setActiveTab("model")}
+                  onClick={() => setActiveTab("effort")}
                   className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium transition-all text-left cursor-pointer ${
-                    activeTab === "model" ? "shadow-xs" : ""
+                    activeTab === "effort" ? "shadow-xs" : ""
                   }`}
                   style={
-                    activeTab === "model"
+                    activeTab === "effort"
                       ? {
                           background: "var(--color-active-bg)",
                           color: "var(--color-text-primary)",
@@ -401,8 +400,8 @@ export default function SettingsModal({
                         }
                   }
                 >
-                  <Cpu size={15} />
-                  <span>AI Model & Effort</span>
+                  <Sliders size={15} />
+                  <span>Effort</span>
                 </button>
 
                 <button
@@ -645,34 +644,21 @@ export default function SettingsModal({
                   </div>
                 )}
 
-                {/* ── TAB 3: AI MODEL & EFFORT LEVEL (FUNCTIONAL) */}
-                {activeTab === "model" && (
+                {/* ── TAB 3: EFFORT LEVEL (FUNCTIONAL) ────────── */}
+                {activeTab === "effort" && (
                   <div className="space-y-6">
                     <div>
                       <h3
                         className="text-sm font-semibold"
                         style={{ color: "var(--color-text-primary)" }}
                       >
-                        AI Model & Effort
+                        Effort Level
                       </h3>
                     </div>
 
-                    <div className="space-y-2">
-                      <p className="text-xs font-medium flex items-center gap-2" style={{ color: "var(--color-text-secondary)" }}>
-                        <Cpu size={14} />
-                        Chat model
-                      </p>
-                      <p className="text-sm break-all" style={{ color: "var(--color-text-primary)" }}>
-                        {userProfile?.chat_model ?? "Server default"}
-                      </p>
-                    </div>
-
                     {/* Effort Level (Temperature) */}
-                    <div className="space-y-3 pt-4 border-t pt-4">
-                      <div
-                        className="flex items-center justify-between"
-                        style={{ borderColor: "var(--color-border-primary)" }}
-                      >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
                         <label
                           className="text-xs font-medium flex items-center gap-2"
                           style={{ color: "var(--color-text-secondary)" }}

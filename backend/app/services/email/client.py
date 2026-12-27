@@ -20,8 +20,8 @@ import resend
 from app.config import get_settings
 from app.utils.logger import logger
 
-FROM_EMAIL = "Sync AI <welcome@sync-ai.dev>"
-FEEDBACK_FROM_EMAIL = "Sync AI <suggestion@sync-ai.dev>"
+FROM_EMAIL = "Sync AI <welcome@sync-ai.live>"
+FEEDBACK_FROM_EMAIL = "Sync AI <suggestion@sync-ai.live>"
 FEEDBACK_TO_EMAILS = ["am7348654@gmail.com"]
 RESEND_EMAILS_URL = "https://api.resend.com/emails"
 
@@ -192,7 +192,7 @@ def _build_welcome_html(name: str) -> str:
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:30px;">
                 <tr>
                   <td align="center">
-                    <a href="https://sync-ai.dev" target="_blank"
+                    <a href="https://sync-ai.live" target="_blank"
                        style="display:inline-block; padding:14px 32px; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#ffffff; text-decoration:none; font-size:16px; font-weight:600; border-radius:8px; letter-spacing:0.3px;">
                       Get Started →
                     </a>

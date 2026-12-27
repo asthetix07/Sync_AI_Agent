@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description:
     "Read the Terms of Service for Sync AI. Understand your rights and responsibilities when using our AI-powered assistant platform.",
   alternates: {
-    canonical: "https://sync-ai.dev/termsofservice",
+    canonical: "https://sync-ai.live/termsofservice",
   },
 };
 
@@ -18,12 +18,12 @@ export default function TermsOfServicePage() {
         <div>
           <h1 className="text-3xl md:text-4xl font-bold text-white mb-2 font-sync-ai">{'>>'} Terms of Service</h1>
           <p className="text-lg text-white/60">Please read these terms carefully before using our platform.</p>
-          <p className="text-sm text-white/40 mt-1">Effective Date: June 17, 2026 | Sync-ai.dev</p>
+          <p className="text-sm text-white/40 mt-1">Effective Date: June 17, 2026 | sync-ai.live</p>
         </div>
 
         <section className="space-y-4">
           <h2 className="text-xl font-semibold text-white">1. Acceptance of Terms</h2>
-          <p>By accessing or using Sync-ai.dev ("the Service"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree, do not use the Service. These Terms apply to all users of the platform.</p>
+          <p>By accessing or using sync-ai.live (&quot;the Service&quot;), you agree to be bound by these Terms of Service (&quot;Terms&quot;). If you do not agree, do not use the Service. These Terms apply to all users of the platform.</p>
         </section>
 
         <section className="space-y-4">
@@ -59,7 +59,7 @@ export default function TermsOfServicePage() {
 
         <section className="space-y-4">
           <h2 className="text-xl font-semibold text-white">5. Intellectual Property</h2>
-          <p>All content, trademarks, logos, software, and other materials associated with Sync-ai.dev are the exclusive property of Sync-ai.dev or its licensors. You are granted a limited, non-exclusive, non-transferable license to use the Service for personal, non-commercial purposes. You may not reproduce, distribute, or create derivative works from our content without express written permission.</p>
+          <p>All content, trademarks, logos, software, and other materials associated with sync-ai.live are the exclusive property of sync-ai.live or its licensors. You are granted a limited, non-exclusive, non-transferable license to use the Service for personal, non-commercial purposes. You may not reproduce, distribute, or create derivative works from our content without express written permission.</p>
         </section>
 
         <section className="space-y-4">
@@ -69,27 +69,27 @@ export default function TermsOfServicePage() {
 
         <section className="space-y-4">
           <h2 className="text-xl font-semibold text-white">7. Privacy</h2>
-          <p>Your use of the Service is also governed by our Privacy Policy, which is incorporated into these Terms by reference. Please review our Privacy Policy at https://sync-ai.dev/privacypolicy to understand our data practices.</p>
+          <p>Your use of the Service is also governed by our Privacy Policy, which is incorporated into these Terms by reference. Please review our Privacy Policy at https://sync-ai.live/privacypolicy to understand our data practices.</p>
         </section>
 
         <section className="space-y-4">
           <h2 className="text-xl font-semibold text-white">8. Third-Party Services</h2>
-          <p>Our Service integrates with Google OAuth for authentication. Your use of Google's services is subject to Google's own Terms of Service and Privacy Policy, which we encourage you to review. We are not responsible for the practices of any third-party services.</p>
+          <p>Our Service integrates with Google OAuth for authentication. Your use of Google&apos;s services is subject to Google&apos;s own Terms of Service and Privacy Policy, which we encourage you to review. We are not responsible for the practices of any third-party services.</p>
         </section>
 
         <section className="space-y-4">
           <h2 className="text-xl font-semibold text-white">9. Disclaimers</h2>
-          <p className="uppercase text-sm leading-relaxed">The Service is provided "as is" and "as available" without warranties of any kind, either express or implied. To the fullest extent permitted by law, Sync-ai.dev disclaims all warranties, including but not limited to implied warranties of merchantability, fitness for a particular purpose, and non-infringement. We do not warrant that the Service will be uninterrupted, error-free, or secure.</p>
+          <p className="uppercase text-sm leading-relaxed">The Service is provided &quot;as is&quot; and &quot;as available&quot; without warranties of any kind, either express or implied. To the fullest extent permitted by law, sync-ai.live disclaims all warranties, including but not limited to implied warranties of merchantability, fitness for a particular purpose, and non-infringement. We do not warrant that the Service will be uninterrupted, error-free, or secure.</p>
         </section>
 
         <section className="space-y-4">
           <h2 className="text-xl font-semibold text-white">10. Limitation of Liability</h2>
-          <p className="uppercase text-sm leading-relaxed">To the maximum extent permitted by applicable law, Sync-ai.dev shall not be liable for any indirect, incidental, special, consequential, or punitive damages arising out of or related to your use of the Service, even if advised of the possibility of such damages. Our total liability shall not exceed the amount you paid to use the Service in the past three (3) months.</p>
+          <p className="uppercase text-sm leading-relaxed">To the maximum extent permitted by applicable law, sync-ai.live shall not be liable for any indirect, incidental, special, consequential, or punitive damages arising out of or related to your use of the Service, even if advised of the possibility of such damages. Our total liability shall not exceed the amount you paid to use the Service in the past three (3) months.</p>
         </section>
 
         <section className="space-y-4">
           <h2 className="text-xl font-semibold text-white">11. Indemnification</h2>
-          <p>You agree to indemnify and hold harmless Sync-ai.dev, its officers, directors, employees, and agents from any claims, damages, losses, or expenses (including reasonable legal fees) arising out of your use of the Service, your violation of these Terms, or your infringement of any third-party rights.</p>
+          <p>You agree to indemnify and hold harmless sync-ai.live, its officers, directors, employees, and agents from any claims, damages, losses, or expenses (including reasonable legal fees) arising out of your use of the Service, your violation of these Terms, or your infringement of any third-party rights.</p>
         </section>
 
         <section className="space-y-4">
@@ -99,7 +99,7 @@ export default function TermsOfServicePage() {
 
         <section className="space-y-4">
           <h2 className="text-xl font-semibold text-white">13. Governing Law</h2>
-          <p>These Terms shall be governed by and construed in accordance with the laws of the jurisdiction in which Sync-ai.dev operates, without regard to its conflict of law provisions. Any disputes shall be resolved in the competent courts of that jurisdiction.</p>
+          <p>These Terms shall be governed by and construed in accordance with the laws of the jurisdiction in which sync-ai.live operates, without regard to its conflict of law provisions. Any disputes shall be resolved in the competent courts of that jurisdiction.</p>
         </section>
 
         <section className="space-y-4">
@@ -110,7 +110,7 @@ export default function TermsOfServicePage() {
         <section className="space-y-4">
           <h2 className="text-xl font-semibold text-white">15. Contact Us</h2>
           <p>If you have any questions about these Terms of Service, please contact us at:</p>
-          <p>Email:{" "}<a href="mailto:contact@sync-ai.dev" className="text-blue-400 hover:underline">contact@sync-ai.dev</a><br />Website:{" "}<a href="https://sync-ai.dev" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline"> https://sync-ai.dev</a></p>
+          <p>Email:{" "}<a href="mailto:contact@sync-ai.live" className="text-blue-400 hover:underline">contact@sync-ai.live</a><br />Website:{" "}<a href="https://sync-ai.live" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline"> https://sync-ai.live</a></p>
         </section>
       </div>
     </div>

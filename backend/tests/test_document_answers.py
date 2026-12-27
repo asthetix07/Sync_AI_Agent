@@ -11,47 +11,72 @@ from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from app.ai import agent, rag, rerank, tools
 
 
-def test_rate_limited_reranker_falls_back_and_preserves_passage_id(monkeypatch):
-    monkeypatch.setattr(rerank.openrouter_key_pool, "get_key", lambda: "test-key")
-    response = httpx.Response(429, request=httpx.Request("POST", "https://openrouter.ai/api/v1/rerank"))
-    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: response)
+@pytest.fixture
+def cloudflare_post(monkeypatch):
+    monkeypatch.setattr(rerank.settings, "cloudflare_account_id", "test-account")
+    monkeypatch.setattr(rerank.settings, "cloudflare_api_token", "test-token")
+    monkeypatch.setattr(rerank.settings, "cloudflare_rerank_model", "@cf/baai/bge-reranker-base")
+    post = MagicMock()
+    monkeypatch.setattr(httpx, "post", post)
+    return post
+
+
+def test_rate_limited_reranker_falls_back_and_preserves_passage_id(monkeypatch, cloudflare_post):
+    cloudflare_post.return_value = httpx.Response(429, request=httpx.Request("POST", "https://api.cloudflare.com"))
     passages = [Document(page_content=f"Holiday policy section {i}") for i in range(10)]
     match = Document(page_content="Carryover deadline is March 15.", metadata={"passage_id": str(uuid4())})
     store = MagicMock()
     store.hybrid_search.return_value = [*passages, match, match]
     monkeypatch.setattr(rag, "vector_store", store)
     result = rag.get_rag_docs("session", "carryover deadline")
+    cloudflare_post.assert_called_once()
     store.hybrid_search.assert_called_once_with(query="carryover deadline", session_id="session", k=12, alpha=0.5)
     assert result[0] is match
     assert result.count(match) == 1
     assert len(result) == 4
 
 
-def test_openrouter_rank_order_resolves_to_original_passages(monkeypatch):
+def test_cloudflare_rank_order_resolves_to_original_passages(cloudflare_post):
     docs = [Document(page_content=text, metadata={"passage_id": str(uuid4())}) for text in ("First", "Second", "Third")]
-    monkeypatch.setattr(rerank.openrouter_key_pool, "get_key", lambda: "test-key")
-
-    def post(url, *, headers, json, timeout):
-        assert url == "https://openrouter.ai/api/v1/rerank"
-        assert headers["Authorization"] == "Bearer test-key"
-        assert json == {"model": rerank.settings.openrouter_rerank_model, "query": "deadline",
-                        "documents": ["First", "Second", "Third"], "top_n": 2}
-        return httpx.Response(200, request=httpx.Request("POST", url),
-                              json={"results": [{"index": 2}, {"index": 0}]})
-
-    monkeypatch.setattr(httpx, "post", post)
+    url = "https://api.cloudflare.com/client/v4/accounts/test-account/ai/run/@cf/baai/bge-reranker-base"
+    cloudflare_post.return_value = httpx.Response(
+        200, request=httpx.Request("POST", url),
+        json={"success": True, "result": {"response": [{"id": 2, "score": 0.9}, {"id": 0, "score": 0.2}]}},
+    )
     ranked = rerank.rerank_passages("deadline", [docs[0], *docs], 2)
+    cloudflare_post.assert_called_once_with(
+        url, headers={"Authorization": "Bearer test-token"},
+        json={"query": "deadline", "contexts": [{"text": doc.page_content} for doc in docs], "top_k": 2},
+        timeout=httpx.Timeout(10.0, connect=3.0),
+    )
     assert ranked[0] is docs[2] and ranked[1] is docs[0]
 
 
 @pytest.mark.parametrize("indices", [[2, 2], [1, 9], [-1, 0], [0], [True, 1]])
-def test_invalid_remote_indices_fall_back_to_local_order(monkeypatch, indices):
+def test_invalid_remote_indices_fall_back_to_local_order(cloudflare_post, indices):
     docs = [Document(page_content=text) for text in ("one", "two", "three")]
-    monkeypatch.setattr(rerank.openrouter_key_pool, "get_key", lambda: "test-key")
-    response = httpx.Response(200, request=httpx.Request("POST", "https://openrouter.ai/api/v1/rerank"),
-                              json={"results": [{"index": i} for i in indices]})
-    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: response)
+    cloudflare_post.return_value = httpx.Response(
+        200, request=httpx.Request("POST", "https://api.cloudflare.com"),
+        json={"success": True, "result": {"response": [{"id": i, "score": 0.5} for i in indices]}},
+    )
     assert rerank.rerank_passages("unrelated", docs, 2) == docs[:2]
+
+
+@pytest.mark.parametrize("setting", ["cloudflare_account_id", "cloudflare_api_token"])
+def test_missing_cloudflare_credentials_skip_request(monkeypatch, cloudflare_post, setting):
+    monkeypatch.setattr(rerank.settings, setting, "")
+    docs = [Document(page_content=text) for text in ("unrelated", "carryover deadline")]
+    assert rerank.rerank_passages("carryover deadline", docs, 1) == [docs[1]]
+    cloudflare_post.assert_not_called()
+
+
+def test_cloudflare_unsuccessful_response_uses_local_ranking(cloudflare_post):
+    docs = [Document(page_content=text) for text in ("unrelated", "carryover deadline")]
+    cloudflare_post.return_value = httpx.Response(
+        200, request=httpx.Request("POST", "https://api.cloudflare.com"),
+        json={"success": False, "result": {"response": [{"id": 0, "score": 0.9}]}},
+    )
+    assert rerank.rerank_passages("carryover deadline", docs, 1) == [docs[1]]
 
 
 @pytest.mark.parametrize("question", [

@@ -81,6 +81,6 @@ export default function robots(): MetadataRoute.Robots {
     ],
 
     // Your sitemap location
-    sitemap: "https://sync-ai.dev/sitemap.xml",
+    sitemap: "https://sync-ai.live/sitemap.xml",
   };
 }

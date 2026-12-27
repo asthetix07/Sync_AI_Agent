@@ -8,7 +8,7 @@ export default function PrivacyPolicyPage() {
         <div>
           <h1 className="text-3xl md:text-4xl font-bold text-white mb-2 font-sync-ai">{'>>'} Privacy Policy</h1>
           <p className="text-lg text-white/60">Your privacy matters to us. Here is exactly what we collect and why.</p>
-          <p className="text-sm text-white/40 mt-1">Effective Date: December 9, 2026 | Sync-ai.dev</p>
+          <p className="text-sm text-white/40 mt-1">Effective Date: December 9, 2026 | sync-ai.live</p>
         </div>
 
         <section className="space-y-4">
@@ -41,7 +41,7 @@ export default function PrivacyPolicyPage() {
         <section className="space-y-4">
           <h2 className="text-xl font-semibold text-white">Retention and your choices</h2>
           <p>You can delete a conversation from the sidebar. The service removes its saved messages, indexed passages, and embeddings, and marks the conversation and document records as deleted. Feedback already delivered by email is a separate copy.</p>
-          <p>We retain profile information while your account is active. You can request access, corrections, or deletion of account data, including feedback, by emailing <a href="mailto:privacy@sync-ai.dev" className="text-blue-400 hover:underline">privacy@sync-ai.dev</a>. You can also disconnect Sync AI in your Google account settings.</p>
+          <p>We retain profile information while your account is active. You can request access, corrections, or deletion of account data, including feedback, by emailing <a href="mailto:privacy@sync-ai.live" className="text-blue-400 hover:underline">privacy@sync-ai.live</a>. You can also disconnect Sync AI in your Google account settings.</p>
         </section>
 
         <section className="space-y-4">
@@ -57,7 +57,7 @@ export default function PrivacyPolicyPage() {
         <section className="space-y-4">
           <h2 className="text-xl font-semibold text-white">Contact us</h2>
           <p>If you have any questions about this Privacy Policy, please contact us at:</p>
-          <p>Email:{" "}<a href="mailto:contact@sync-ai.dev" className="text-blue-400 hover:underline">contact@sync-ai.dev</a><br />Website:{" "}<a href="https://sync-ai.dev" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline"> https://sync-ai.dev</a></p>
+          <p>Email:{" "}<a href="mailto:contact@sync-ai.live" className="text-blue-400 hover:underline">contact@sync-ai.live</a><br />Website:{" "}<a href="https://sync-ai.live" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline"> https://sync-ai.live</a></p>
         </section>
       </div>
     </div>

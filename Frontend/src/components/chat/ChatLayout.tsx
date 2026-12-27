@@ -24,7 +24,9 @@ export default function ChatLayout({
   const sessionIdFromUrl = params?.sessionId as string | undefined;
 
   const [sessions, setSessions] = useState<ChatSession[]>([]);
-  const [currentSessionId, setCurrentSessionId] = useState<string | null>(sessionIdFromUrl ?? null);
+  const routeSessionId = isValidSessionId(sessionIdFromUrl) ? sessionIdFromUrl : null;
+  const [previousRoute, setPreviousRoute] = useState(sessionIdFromUrl);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(routeSessionId);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [loadingSessions, setLoadingSessions] = useState<Record<string, "chat" | "upload">>({});
   const [hasHydratedSessions, setHasHydratedSessions] = useState(false);
@@ -50,23 +52,15 @@ export default function ChatLayout({
     };
   }, []);
 
-  // ── Sync currentSessionId when URL param changes ────────
+  // Chat actions select immediately. A committed route change also handles back/forward.
+  if (previousRoute !== sessionIdFromUrl) {
+    setPreviousRoute(sessionIdFromUrl);
+    setCurrentSessionId(routeSessionId);
+  }
+
   useEffect(() => {
-    if (sessionIdFromUrl) {
-      if (!isValidSessionId(sessionIdFromUrl)) {
-        setCurrentSessionId(null);
-        router.replace("/chat");
-        return;
-      }
-      if (sessionIdFromUrl !== currentSessionId) {
-        setCurrentSessionId(sessionIdFromUrl);
-      }
-    } else if (currentSessionId) {
-      // URL is /chat (no sessionId) — clear current session
-      setCurrentSessionId(null);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionIdFromUrl]);
+    if (sessionIdFromUrl && !routeSessionId) router.replace("/chat");
+  }, [router, sessionIdFromUrl, routeSessionId]);
 
   // ── Verify auth state on mount via httpOnly cookie ─────────
   // getMe() has built-in silent token refresh on 401.
@@ -538,6 +532,19 @@ export default function ChatLayout({
             isLoggedIn={isLoggedIn}
             name={userProfile?.name}
             greetingVisit={greetingVisit}
+            heroActions={
+              !isLoggedIn ? (
+                <div className="flex justify-center pt-2">
+                  <button
+                    onClick={() => setShowLoginDialog(true)}
+                    className="px-5 py-2.5 rounded-full font-semibold shadow-lg transition-colors cursor-pointer text-sm"
+                    style={{ background: 'var(--login-btn-bg)', color: 'var(--login-btn-text)' }}
+                  >
+                    Login to <span className="font-sync-ai font-bold">Sync AI</span>
+                  </button>
+                </div>
+              ) : undefined
+            }
           />
         ) : (
           <ChatView
@@ -558,14 +565,8 @@ export default function ChatLayout({
             userProfile={userProfile}
           />
         )}
-        {!isLoggedIn && !showLoginDialog && (
-          <div
-            className={
-              currentSessionId
-                ? "absolute top-2.5 right-4 z-40"
-                : "absolute bottom-6 left-0 right-0 flex justify-center z-40"
-            }
-          >
+        {currentSessionId && !isLoggedIn && !showLoginDialog && (
+          <div className="absolute top-2.5 right-4 z-40">
             <button
               onClick={() => setShowLoginDialog(true)}
               className="px-5 py-2.5 rounded-full font-semibold shadow-lg transition-colors cursor-pointer text-sm"

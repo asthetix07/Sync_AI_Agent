@@ -83,7 +83,7 @@ def test_feedback_mail_and_provider_failure(monkeypatch):
     payload = {"query": "<script>question</script>", "response": "Answer & context", "suggestion": "Add sources"}
     assert client.post("/feedback", json=payload).json() == {"status": "success"}
     params = post.await_args.kwargs["json"]
-    assert params["from"] == "suggestion@sync-ai.dev"
+    assert params["from"] == "Sync AI <suggestion@sync-ai.live>"
     assert params["to"] == ["am7348654@gmail.com"]
     assert params["subject"] == "Alex has suggested some improvements"
     assert "&lt;script&gt;question&lt;/script&gt;" in params["html"]
