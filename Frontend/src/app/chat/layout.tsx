@@ -1,4 +1,10 @@
+import type { Metadata } from "next";
 import ChatLayout from "@/components/chat/ChatLayout";
+
+export const metadata: Metadata = {
+  title: "Chat | Sync AI",
+  robots: { index: false, follow: false },
+};
 
 export default function ChatSharedLayout({
   children,

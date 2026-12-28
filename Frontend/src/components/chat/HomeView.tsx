@@ -148,7 +148,7 @@ export default function HomeView({
 
       <div className="flex-1 flex flex-col items-center overflow-y-auto px-6 pt-14 pb-4 md:py-6 z-10">
         <motion.div
-          initial={{ opacity: 0, y: 24 }}
+          initial={isLoggedIn ? { opacity: 0, y: 24 } : false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, ease: "easeOut" }}
           className="w-full max-w-2xl my-auto text-center space-y-4 md:space-y-6"
@@ -185,17 +185,14 @@ export default function HomeView({
 
           {/* Purpose description — only shown for logged-out users (required for Google OAuth branding verification) */}
           {!isLoggedIn && (
-            <motion.p
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.25 }}
+            <p
               className="text-base md:text-lg leading-relaxed max-w-xl mx-auto"
               style={{ color: "var(--color-text-tertiary)" }}
             >
-              Sync AI is an AI-powered assistant that helps you search the web,
-              write code, and get answers — all in one place
-              with persistent memory across conversations.
-            </motion.p>
+              Chat with your PDFs, search the web or use both in one answer.
+              Open citations to check the original passages and web sources,
+              then ask a follow-up in the same chat.
+            </p>
           )}
 
           {/* Suggestion Chips */}
@@ -203,7 +200,7 @@ export default function HomeView({
             {SUGGESTIONS.map((item, index) => (
               <motion.button
                 key={index}
-                initial={{ opacity: 0, y: 8 }}
+                initial={isLoggedIn ? { opacity: 0, y: 8 } : false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.35 + index * 0.08, duration: 0.3 }}
                 whileHover={{ y: -2, scale: 1.02 }}

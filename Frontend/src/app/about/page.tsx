@@ -1,111 +1,65 @@
+import Link from "next/link";
 import PublicInfoPage from "@/components/public-info/PublicInfoPage";
-import type { Metadata } from "next";
+import { publicMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "About — Sync AI",
-  description:
-    "Learn about Sync AI, the intelligent assistant powered by RAG, persistent memory, PDF ingestion, and web search capabilities.",
-};
+export const metadata = publicMetadata("/about");
 
 export default function AboutPage() {
   return (
     <PublicInfoPage
       path="/about"
-      title="Sync AI"
-      description="Your intelligent AI companion — built for clarity, speed, and depth."
+      title="About Sync AI"
+      description="Ask questions about a PDF and compare its claims with current web sources."
     >
       <section>
-        <h2>What is Sync AI?</h2>
+        <h2>How to chat with a PDF</h2>
         <p>
-          Sync AI is an AI-powered assistant designed to help you search the web, write code,
-          analyze data, and get answers — all in one place. With persistent memory across
-          conversations, Sync AI remembers your context and preferences, making every
-          interaction smarter than the last.
+          <Link href="/">Sign in to Sync AI</Link> with Google. Start a chat and
+          attach a PDF of up to 10 MB or drop it into the chat. Once the file
+          is ready, ask a question about a specific section, table or claim.
+        </p>
+        <p>
+          For example, if you upload an annual report, try &ldquo;Using only the PDF,
+          what reasons does the company give for the drop in sales?&rdquo; You can
+          then ask &ldquo;Which regions were affected most?&rdquo; in the same chat.
         </p>
       </section>
 
       <section>
-        <h2>Core Capabilities</h2>
-        <ul>
-          <li>
-            <strong>RAG (Retrieval-Augmented Generation)</strong>{" "}
-            — Upload your PDFs and documents, and Sync AI will intelligently retrieve relevant
-            information to answer your questions with grounded, accurate responses.
-          </li>
-          <li>
-            <strong>Web Search</strong>{" "}
-            — Get real-time information from the internet without leaving the conversation.
-            Sync AI searches, summarizes, and cites sources for you.
-          </li>
-          <li>
-            <strong>Persistent Memory</strong>{" "}
-            — Unlike traditional chatbots, Sync AI maintains context across your sessions.
-            Your preferences, past conversations, and uploaded documents are always accessible.
-          </li>
-          <li>
-            <strong>PDF Ingestion</strong>{" "}
-            — Simply upload a PDF file and ask questions about its content. Sync AI parses,
-            indexes, and retrieves answers from your documents instantly.
-          </li>
-          <li>
-            <strong>Code Generation</strong>{" "}
-            — From Python scripts to SQL queries, Sync AI writes, explains, and debugs code
-            to help you build faster.
-          </li>
-        </ul>
-      </section>
-
-      <section>
-        <h2>Our Mission</h2>
+        <h2>When to include web search</h2>
         <p>
-          We believe AI should be accessible, transparent, and genuinely useful. Sync AI is
-          built to be more than a chatbot — it is a thoughtful assistant that understands your
-          needs and grows with you. We are committed to building AI that respects your privacy,
-          keeps your data secure, and delivers real value in every conversation.
+          Ask for an answer based only on the PDF to stay within the document.
+          To see what has changed since publication, try &ldquo;Compare the sales
+          forecast in this report with the latest published results. Cite both
+          the report and the web sources.&rdquo;
+        </p>
+        <p>
+          You can also search the web without uploading a file, get help with
+          code or ask Sync AI to explain a data analysis step.
         </p>
       </section>
 
       <section>
-        <h2>Privacy First</h2>
+        <h2>How to check an answer</h2>
         <p>
-          Your data belongs to you. We collect only the minimum information required for
-          authentication (via Google OAuth) and never sell, share, or use your data for
-          advertising. All conversations are encrypted and stored securely. You can delete
-          your account and all associated data at any time.
+          Open a PDF citation to read the excerpt and see the filename and page
+          number when available. A web citation opens the original site. Check
+          important details against these sources, especially dates and figures.
         </p>
       </section>
 
       <section>
-        <h2>Technology</h2>
+        <h2>Saved chats and privacy</h2>
         <p>
-          Sync AI is built on a modern stack combining a Next.js frontend with a FastAPI
-          backend, leveraging advanced language models, vector databases for document retrieval,
-          and real-time web search integration. Every component is designed for speed,
-          reliability, and seamless user experience.
-        </p>
-      </section>
-
-      <section>
-        <h2>Get in Touch</h2>
-        <p>
-          Have questions, feedback, or ideas? We would love to hear from you.
+          Reopen a saved chat from the sidebar to continue working with the
+          same PDFs and review earlier answers. Start a new chat to work with
+          a different set of documents.
         </p>
         <p>
-          Email:{" "}
-          <a
-            href="mailto:contact@sync-ai.live"
-          >
-            contact@sync-ai.live
-          </a>
-          <br />
-          Website:{" "}
-          <a
-            href="https://sync-ai.live"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            https://sync-ai.live
-          </a>
+          Read the <Link href="/privacypolicy">Privacy Policy</Link> for details
+          about stored conversations, document processing and deletion requests.
+          For questions or feedback, email{" "}
+          <a href="mailto:contact@sync-ai.live">contact@sync-ai.live</a>.
         </p>
       </section>
     </PublicInfoPage>

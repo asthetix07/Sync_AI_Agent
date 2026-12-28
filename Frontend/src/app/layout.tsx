@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono } from "next/font/google";
+import { siteName, siteOrigin } from "@/lib/seo";
 import GoogleAuthProvider from "@/components/providers/GoogleAuthProvider";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import "katex/dist/katex.min.css";
@@ -13,9 +14,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Sync AI — Intelligent Assistant",
-  description:
-    "AI-powered chatbot with RAG, persistent memory, PDF ingestion, and web search capabilities.",
+  metadataBase: new URL(siteOrigin),
+  title: siteName,
+  applicationName: siteName,
   icons: {
     icon: "/icons8-ai.svg",
   },

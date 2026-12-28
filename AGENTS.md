@@ -31,6 +31,7 @@ sync_ai/
     src/components/     — chat/ (ChatLayout, ChatView, ChatInput, HomeView, Sidebar),
                           modals/ (PdfCitationDialog, SettingsModal, SignupDialog),
                           providers/ (GoogleAuthProvider, ThemeProvider), ui/
+    src/lib/seo.ts      — production origin, public pages, canonical URLs and sharing metadata
     src/hooks/          — useVoiceRecorder.ts
     src/lib/api/        — modular API client (client.ts, auth.ts, chat.ts, sessions.ts,
                           uploads.ts, audio.ts, index.ts)
@@ -69,6 +70,8 @@ pytest tests/test_agent.py
 pytest tests/test_document_answers.py tests/test_pdf_citations.py
 ```
 
+From `Frontend/`, run `npm run build` followed by `node --test tests/seo.test.mjs` to check the production HTML, sitemap, crawler rules and Markdown routes. Add new indexable pages to `publicPages` in `src/lib/seo.ts` and export `publicMetadata(path)` from the page. Keep private routes out of the sitemap.
+
 ## Environment Variables Reference
 
 See `backend/app/config.py` (`Settings` class):
@@ -100,8 +103,8 @@ See `backend/app/config.py` (`Settings` class):
 
 ### 1. Chat & Intent Pipeline (`backend/app/ai/agent.py`)
 - **Memory Checkpoint:** Reads history from `CheckpointedMemory` (RAM LRU cache over PostgreSQL `messages` table; 0 DB calls when warm). Enforces strict human/AI alternation.
-- **Document search planning.** For sessions with PDFs, `_plan_document_search` uses the existing query-rewrite call to produce a standalone `document_query` and an optional public `web_query`. Explicit PDF-only requests suppress web search. The original user question goes to the answer model.
-- **Retrieval and reranking.** `get_rag_docs` in `app/ai/rag.py` retrieves up to `3 * k` candidates from the current session using pgvector similarity and PostgreSQL full-text search combined by reciprocal rank fusion. With the default `k=4`, `app/ai/rerank.py` considers up to 12 passages, removes blanks and duplicate text within a source, and asks Cloudflare Workers AI for the best four matches to the document query. It maps the returned zero-based context IDs back to the original passages so citation IDs survive reordering. On a timeout, rate limit, or invalid response, it ranks locally using retrieval order, query-term coverage, and adjacent term matches.
+- **Document search planning.** `_document_evidence` checks `session_has_documents(session_id)` before planning retrieval. For sessions with PDFs, `_plan_document_search` uses the existing query-rewrite call to produce a standalone `document_query` and an optional public `web_query`. Explicit PDF-only requests suppress web search. The original user question goes to the answer model.
+- **Retrieval and reranking.** `get_rag_docs` in `app/ai/rag.py` retrieves up to `3 * k` candidates from the current session using pgvector cosine similarity and PostgreSQL full-text search (`ts_rank_cd`) combined by reciprocal rank fusion. With the default `k=4`, `app/ai/rerank.py` considers up to 12 passages, removes blanks and duplicate text within a source, and asks Cloudflare Workers AI for the best four matches to the document query. It maps the returned zero-based context IDs back to the original passages so citation IDs survive reordering. On a timeout, rate limit, or invalid response, it ranks locally using retrieval order, query-term coverage, and adjacent term matches.
 - **Combined PDF and web answers.** When the planner supplies a public query, `search_web_sources` in `app/ai/tools.py` fetches up to five organic Serper results. The answer model receives the selected PDF passages and web snippets together. If web search fails or yields no usable sources, the answer can still cite the PDF and includes a web-unavailable notice.
 - **Ordinary chat routing (`backend/app/ai/intent.py`).** When the document path does not handle a turn:
   - *Heuristic pre-filter:* Evaluates keywords and temporal cues (resolves ~60% with 0 LLM calls).

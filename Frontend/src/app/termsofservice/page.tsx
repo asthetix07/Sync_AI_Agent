@@ -1,15 +1,8 @@
 import PublicInfoPage from "@/components/public-info/PublicInfoPage";
-import type { Metadata } from "next";
+import { publicMetadata } from "@/lib/seo";
 import Link from "next/link";
 
-export const metadata: Metadata = {
-  title: "Terms of Service | Sync AI",
-  description:
-    "Read the Terms of Service for Sync AI. Understand your rights and responsibilities when using our AI-powered assistant platform.",
-  alternates: {
-    canonical: "https://sync-ai.live/termsofservice",
-  },
-};
+export const metadata = publicMetadata("/termsofservice");
 
 export default function TermsOfServicePage() {
   return (
