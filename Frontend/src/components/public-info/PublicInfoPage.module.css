@@ -1,0 +1,162 @@
+.page {
+  min-height: 100dvh;
+  padding: clamp(1rem, 4vw, 4rem) clamp(0.75rem, 4vw, 3rem);
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+  position: relative;
+  isolation: isolate;
+}
+
+.layout {
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.toolbar,
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.homeLink,
+.themeToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-border-secondary);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+}
+
+.themeToggle {
+  cursor: pointer;
+}
+
+.homeLink:hover,
+.themeToggle:hover {
+  border-color: var(--color-accent-hover);
+}
+
+.layout a:focus-visible,
+.themeToggle:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 3px;
+}
+
+.article {
+  min-width: 0;
+  padding: clamp(1rem, 4.5vw, 2.75rem);
+  border-radius: clamp(1rem, 3vw, 1.5rem);
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+  line-height: 1.75;
+}
+
+.header {
+  display: grid;
+  gap: 0.5rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--color-border-secondary);
+}
+
+.header h1 {
+  color: var(--color-text-primary);
+  font-size: clamp(1.5rem, 4.5vw, 2.25rem);
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.prompt {
+  color: var(--color-accent-hover);
+}
+
+.header > p {
+  font-size: 1rem;
+}
+
+.header .date {
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+}
+
+.content {
+  display: grid;
+  gap: 1.75rem;
+  margin-top: 1.75rem;
+}
+
+.content section {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.content h2,
+.content h3,
+.content strong {
+  color: var(--color-text-primary);
+}
+
+.content h2 {
+  font-size: clamp(1.0625rem, 2.5vw, 1.25rem);
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.content h3 {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.content h3:not(:first-child) {
+  margin-top: 0.5rem;
+}
+
+.content ul {
+  padding-inline-start: 1.25rem;
+  list-style: disc;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.content a,
+.footer a {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.content a:hover,
+.footer a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.footer {
+  justify-content: center;
+  font-size: 0.875rem;
+}
+
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.25rem 0.5rem;
+}
+
+.footer a[aria-current="page"] {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
