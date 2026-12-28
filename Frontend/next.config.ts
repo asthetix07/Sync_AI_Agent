@@ -15,8 +15,19 @@ const nextConfig: NextConfig = {
   // (source maps expose your full source code in DevTools)
   productionBrowserSourceMaps: false,
 
+  async rewrites() {
+    return [
+      { source: "/llm.txt", destination: "/llms.txt" },
+      { source: "/llms-full.txt", destination: "/llms.txt" },
+    ];
+  },
+
   async headers() {
     return [
+      ...["/api/:path*", "/llm.txt", "/llms.txt", "/llms-full.txt", "/llms-content.md"].map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      })),
       {
         source: "/(.*)",
         headers: [

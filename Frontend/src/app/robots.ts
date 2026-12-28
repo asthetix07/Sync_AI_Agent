@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { siteOrigin } from "@/lib/seo";
 
 // Scrapers and data-harvesting bots to block
 const BLOCKED_BOTS = [
@@ -58,19 +59,11 @@ const BLOCKED_BOTS = [
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
-      // ── Allow all crawlers (general), block only query-param spam
+      // Crawlers need to read the noindex directive on the empty chat shell.
       {
         userAgent: "*",
-        allow: [
-          "/",
-          "/about",
-          "/termsofservice",
-          "/privacypolicy",
-          "/llm.txt",
-          "/llms.txt",
-          "/llms-full.txt",
-        ],
-        disallow: ["/chat", "/api", "/*?q="],
+        allow: "/",
+        disallow: "/api/",
       },
 
       // ── Block every scraper / data-harvesting bot
@@ -80,7 +73,6 @@ export default function robots(): MetadataRoute.Robots {
       })),
     ],
 
-    // Your sitemap location
-    sitemap: "https://sync-ai.live/sitemap.xml",
+    sitemap: `${siteOrigin}/sitemap.xml`,
   };
 }

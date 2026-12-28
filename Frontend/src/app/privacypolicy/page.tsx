@@ -1,4 +1,7 @@
 import PublicInfoPage from "@/components/public-info/PublicInfoPage";
+import { publicMetadata } from "@/lib/seo";
+
+export const metadata = publicMetadata("/privacypolicy");
 
 export default function PrivacyPolicyPage() {
   return (
